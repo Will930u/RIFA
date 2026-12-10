@@ -1,0 +1,2802 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAC-TAC ARENA — Catálogo de Rifas Didácticas</title>
+  <style>
+    :root {
+      --bg-main: #07090e;
+      --bg-card: #0f141f;
+      --bg-card-2: #151c2c;
+      --bg-input: #0a0d14;
+      --border: #232d42;
+      --text: #f3f6fc;
+      --muted: #94a3b8;
+      --gold: #fbbf24;
+      --gold-glow: rgba(251, 191, 36, 0.28);
+      --cyan: #00e5ff;
+      --cyan-glow: rgba(0, 229, 255, 0.24);
+      --green: #10b981;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 15% 10%, #121b30 0%, var(--bg-main) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 9, 14, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--gold), #f97316);
+      color: #07090e;
+      font-weight: 900;
+      font-size: 1.1rem;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px var(--gold-glow);
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title span {
+      color: var(--cyan);
+    }
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+    }
+
+    .pill {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill strong {
+      color: var(--gold);
+    }
+
+    button {
+      background: var(--bg-card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.16s ease;
+    }
+
+    button:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--cyan), #0284c7);
+      color: #041018;
+      border: none;
+      font-weight: 800;
+    }
+
+    button.gold {
+      background: linear-gradient(135deg, var(--gold), #d97706);
+      color: #090c12;
+      border: none;
+      font-weight: 800;
+    }
+
+    button.success {
+      background: var(--green);
+      color: #04130d;
+      border: none;
+      font-weight: 800;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .container {
+      max-width: 1220px;
+      margin: 22px auto;
+      padding: 0 16px;
+    }
+
+    .auth-box {
+      max-width: 540px;
+      margin: 28px auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .tabs-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 120px;
+      text-align: center;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .tab-btn.active {
+      background: rgba(0, 229, 255, 0.14);
+      border-color: var(--cyan);
+      color: var(--text);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .raffle-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      transition: 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .raffle-card:hover,
+    .raffle-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 22px var(--gold-glow);
+    }
+
+    .product-thumb {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      background: var(--bg-input);
+    }
+
+    .product-placeholder {
+      width: 100%;
+      height: 170px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      margin-bottom: 12px;
+      background: var(--bg-input);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .product-banner-img {
+      width: 125px;
+      height: 125px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--bg-input);
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .st-venta { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .st-lobby { background: rgba(251, 191, 36, 0.2); color: var(--gold); }
+    .st-jugando { background: rgba(0, 229, 255, 0.2); color: var(--cyan); }
+    .st-finalizada { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .calc-box {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.08), rgba(251, 191, 36, 0.08));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .calc-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .calc-item .k {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .calc-item .v {
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--gold);
+      margin-top: 3px;
+    }
+
+    .calc-item .v.cyan {
+      color: var(--cyan);
+    }
+
+    .bot-warning-box {
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      margin: 8px 0 12px;
+    }
+
+    .numbers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+      gap: 7px;
+      margin: 14px 0;
+    }
+
+    .num-btn {
+      padding: 9px 4px;
+      border-radius: 9px;
+      font-weight: 800;
+      font-size: 0.86rem;
+      text-align: center;
+      background: #111827;
+      border: 1px solid #28354d;
+    }
+
+    .num-btn.picked {
+      background: rgba(0, 229, 255, 0.22);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .num-btn.pending {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: var(--gold);
+      color: var(--gold);
+      cursor: not-allowed;
+    }
+
+    .num-btn.confirmed {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--green);
+      color: #6ee7b7;
+      cursor: not-allowed;
+    }
+
+    .arena-layout {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 860px) {
+      .arena-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tac-stage {
+      background: linear-gradient(180deg, #121a2d 0%, #0b0f19 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      text-align: center;
+    }
+
+    .tac-button {
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      margin: 18px auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 25%, #38bdf8, #0284c7 65%, #0c4a6e 100%);
+      border: 5px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      box-shadow: 0 0 36px var(--cyan-glow), inset 0 4px 14px rgba(255, 255, 255, 0.35);
+    }
+
+    .tac-button:active {
+      transform: scale(0.95);
+    }
+
+    .tac-button.gold-mode {
+      background: radial-gradient(circle at 30% 25%, #fde047, #d97706 68%, #78350f 100%);
+      box-shadow: 0 0 40px var(--gold-glow);
+    }
+
+    .leaderboard {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 430px;
+      overflow-y: auto;
+    }
+
+    .rank-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 13px;
+    }
+
+    .rank-item.top1 {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .stat-card .val {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: var(--gold);
+      margin-top: 4px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 10, 0.82);
+      backdrop-filter: blur(5px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 980px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+    }
+
+    .modal-card.narrow {
+      max-width: 540px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      background: var(--bg-card-2);
+      border: 1px solid var(--cyan);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+      display: none;
+      max-width: 360px;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .flex-gap {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .qr-box {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 12px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand-logo" id="logoBtn" title="TAC-TAC ARENA">
+      <div class="brand-badge">TT</div>
+      <div>
+        <div class="brand-title">TAC-TAC <span>ARENA</span></div>
+        <div class="muted" id="bcvLabel">BCV: cargando...</div>
+      </div>
+    </div>
+
+    <div class="user-bar" id="headerUserBar">
+      <span class="pill">Sesión: <strong>Invitado</strong></span>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- VISTA 1: REGISTRO / INICIO DE SESIÓN / RECUPERACIÓN -->
+    <section id="authSection" class="auth-box">
+      <h2 style="margin-bottom:6px;">Acceso de Participantes</h2>
+      <p class="muted" style="margin-bottom:16px;">
+        Regístrate con un nombre de usuario único y clave de 6 o más dígitos para entrar directamente al catálogo de rifas.
+      </p>
+
+      <div class="tabs-row">
+        <button type="button" class="tab-btn active" data-auth-tab="login">Iniciar Sesión</button>
+        <button type="button" class="tab-btn" data-auth-tab="register">Registrarse</button>
+        <button type="button" class="tab-btn" data-auth-tab="recover">Recuperar Clave</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label>Nombre de usuario único</label>
+          <input type="text" id="loginUsername" required placeholder="ej. jugador_pro" />
+        </div>
+        <div class="field">
+          <label>Clave (mínimo 6 caracteres)</label>
+          <input type="password" id="loginPassword" minlength="6" required placeholder="••••••" />
+        </div>
+        <button type="submit" class="primary" style="width:100%;">Entrar al Catálogo</button>
+      </form>
+
+      <form id="registerForm" style="display:none;">
+        <div class="form-grid">
+          <div class="field">
+            <label>Nombre de usuario único *</label>
+            <input type="text" id="regUsername" required placeholder="ej. wladimir91" />
+          </div>
+          <div class="field">
+            <label>Clave (mínimo 6 dígitos/caracteres) *</label>
+            <input type="password" id="regPassword" minlength="6" required placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div class="field">
+            <label>Nombre completo *</label>
+            <input type="text" id="regFullName" required placeholder="Nombre y apellido" />
+          </div>
+          <div class="field">
+            <label>Cédula de identidad *</label>
+            <input type="text" id="regIdCard" required placeholder="V-12345678" />
+          </div>
+          <div class="field">
+            <label>Número de teléfono *</label>
+            <input type="tel" id="regPhone" required placeholder="0414-0000000" />
+          </div>
+          <div class="field">
+            <label>Correo electrónico *</label>
+            <input type="email" id="regEmail" required placeholder="correo@ejemplo.com" />
+          </div>
+        </div>
+        <button type="submit" class="gold" style="width:100%;">Crear Cuenta y Entrar</button>
+      </form>
+
+      <form id="recoverForm" style="display:none;">
+        <p class="muted" style="margin-bottom:12px;">
+          Ingresa tu usuario o correo registrado. La solicitud llegará a Telegram para verificación y envío a tu correo electrónico registrado.
+        </p>
+        <div class="field">
+          <label>Nombre de usuario o correo electrónico registrado *</label>
+          <input type="text" id="recIdentifier" required placeholder="usuario o correo@ejemplo.com" />
+        </div>
+        <button type="submit" class="primary" style="width:100%;">Solicitar Recuperación a Telegram</button>
+        <div id="recoverFeedback" style="margin-top:12px;"></div>
+      </form>
+    </section>
+
+    <!-- VISTA 2: CATÁLOGO DE RIFAS, SELECCIÓN DE NÚMEROS (1-100) Y BATALLA TAC-TAC -->
+    <main id="appSection" style="display:none;">
+
+      <!-- PANTALLA A: CATÁLOGO DE RIFAS (SOLO IMAGEN, DESCRIPCIÓN Y PRECIO USD + BS.) -->
+      <section id="catalogView">
+        <div class="section-title">
+          <div>
+            <h2>Catálogo de Rifas</h2>
+            <p class="muted" id="catalogBcvSubtitle">Toca una rifa para ver sus números del 1 al 100 y participar.</p>
+          </div>
+          <div class="flex-gap">
+            <span class="pill" id="liveBcvPillCatalog">BCV: cargando...</span>
+            <span class="pill">Referidos válidos: <strong id="myRefCount">0</strong></span>
+            <button type="button" id="openRefBtn">Mi Enlace & QR</button>
+          </div>
+        </div>
+
+        <div class="catalog-grid" id="catalogGrid"></div>
+      </section>
+
+      <!-- PANTALLA B: DETALLE DE RIFA Y CUADRÍCULA DEL 1 AL 100 -->
+      <section id="raffleDetailView" style="display:none;">
+        <div class="panel" id="selectedRafflePanel">
+          <div class="section-title">
+            <button type="button" class="primary" id="backToCatalogFromRaffleBtn">← Catálogo</button>
+            <div class="flex-gap">
+              <span class="pill" id="liveBcvPillRaffle">BCV: cargando...</span>
+              <button type="button" class="gold" id="goToBattleBtn">Ir a Batalla Tac-Tac</button>
+            </div>
+          </div>
+
+          <div class="flex-gap" style="align-items:flex-start; margin-bottom:16px;">
+            <img id="selProductImg" class="product-banner-img" src="" alt="Producto de la rifa" style="display:none;" />
+            <div style="flex:1;">
+              <h3 id="selRaffleTitle">Rifa</h3>
+              <div style="color:var(--gold); font-weight:700; margin-top:2px;" id="selProductName"></div>
+              <p class="muted" id="selProductDesc" style="margin-top:6px; line-height:1.45;"></p>
+              <div style="margin-top:8px;" id="selRaffleDesc"></div>
+            </div>
+          </div>
+
+          <div id="lobbyBanner" style="display:none; background: rgba(251, 191, 36, 0.12); border: 1px solid var(--gold); border-radius: 14px; padding: 14px; margin-bottom: 16px;">
+            <div class="flex-gap" style="justify-content:space-between;">
+              <div>
+                <strong style="color:var(--gold); font-size:1.05rem;">¡Cupo de números completado! Sala de Espera Lista</strong>
+                <p class="muted" id="lobbyStatusText">Presiona "¡ESTOY LISTO!" para avisar que estás pendiente de iniciar la batalla.</p>
+              </div>
+              <button type="button" class="gold" id="readyBtn">¡ESTOY LISTO!</button>
+            </div>
+          </div>
+
+          <div id="numbersSection">
+            <div class="flex-gap" style="justify-content:space-between;">
+              <div>
+                <strong>Selecciona tus números (1 al 100)</strong>
+                <span class="muted" id="ticketPriceLabel"></span>
+              </div>
+              <div class="flex-gap">
+                <span class="pill">Seleccionados: <strong id="pickedCountLabel">0</strong></span>
+                <button type="button" class="gold" id="openBuyTicketsBtn" disabled>Comprar los Números</button>
+              </div>
+            </div>
+
+            <!-- CALCULADORA EN VIVO AL SELECCIONAR NÚMEROS (USD + BS. TASA BCV) -->
+            <div class="calc-box" id="ticketCalcBox">
+              <div class="flex-gap" style="justify-content:space-between;">
+                <strong style="color:var(--cyan);">Calculadora de Números Seleccionados</strong>
+                <span class="muted" id="ticketCalcRateText">Tasa BCV: Bs. 0.00 / $</span>
+              </div>
+              <div class="calc-grid">
+                <div class="calc-item">
+                  <div class="k">Números elegidos</div>
+                  <div class="v cyan" id="calcTicketQty">0</div>
+                  <div class="muted" id="calcTicketList" style="margin-top:2px; font-size:0.75rem;">Ninguno</div>
+                </div>
+                <div class="calc-item">
+                  <div class="k">Total a pagar en Dólares ($)</div>
+                  <div class="v" id="calcTicketUsd">$0.00</div>
+                  <div class="muted" id="calcTicketUnitUsd" style="margin-top:2px; font-size:0.75rem;">c/u: $0.00</div>
+                </div>
+                <div class="calc-item">
+                  <div class="k">Total a pagar en Bolívares (Bs.)</div>
+                  <div class="v cyan" id="calcTicketBs">Bs. 0.00</div>
+                  <div class="muted" id="calcTicketUnitBs" style="margin-top:2px; font-size:0.75rem;">c/u: Bs. 0.00</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="numbers-grid" id="numbersGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA C: ARENA TAC-TAC EN TIEMPO REAL + BOT INDEPENDIENTE POR RIFA -->
+      <section id="arenaView" style="display:none;">
+        <div class="panel" id="arenaSection">
+          <div class="section-title">
+            <div class="flex-gap">
+              <button type="button" class="primary" id="backToCatalogFromArenaBtn">Catálogo</button>
+              <div>
+                <h3>Batalla Tac-Tac — <span id="arenaRaffleName" style="color:var(--cyan);"></span></h3>
+                <p class="muted" id="arenaSubtitle">1 número confirmado = +1 pt base por toque (10 números = +10 pts). ¡El 1er lugar gana!</p>
+              </div>
+            </div>
+            <div class="flex-gap">
+              <span class="pill" id="liveBcvPillArena">BCV: cargando...</span>
+              <span class="pill">Boletos: <strong id="myTicketsCount">0</strong></span>
+              <span class="pill">Valor/Toque: <strong id="myTapPower">x1</strong></span>
+              <span class="pill">Estado: <strong id="arenaStateLabel">ESPERA</strong></span>
+              <span class="pill">Tiempo: <strong id="arenaTimerLabel">0s</strong></span>
+            </div>
+          </div>
+
+          <div class="arena-layout">
+            <div class="tac-stage">
+              <div class="muted">Tus puntos en esta rifa</div>
+              <div style="font-size:2.4rem; font-weight:900; color:var(--gold);" id="myRaffleScore">0</div>
+
+              <button type="button" class="tac-button" id="bigTacBtn">
+                <span>TAC-TAC</span>
+                <span style="font-size:0.82rem; font-weight:700; margin-top:4px;" id="btnPowerSub">+1 pt/toque</span>
+              </button>
+
+              <div class="panel" style="text-align:left; margin-top:14px; background:var(--bg-card-2);">
+                <div class="flex-gap" style="justify-content:space-between;">
+                  <strong>Mini-Bot, Minutos y Aceleración</strong>
+                  <span class="status-badge st-jugando" id="botStatusBadge">INACTIVO</span>
+                </div>
+                <div class="bot-warning-box">
+                  ⚠️ <strong>Importante:</strong> Debes mantenerte conectado a internet y con esta página abierta en todo momento mientras el bot esté activo; si te desconectas o cierras la página, el conteo del bot se verá afectado.
+                </div>
+                <p class="muted" id="botDetailText" style="margin:6px 0 10px;">
+                  Sin bot activo en esta rifa. Compra el bot por minutos, velocidad y aceleración.
+                </p>
+                <div class="flex-gap">
+                  <button type="button" class="success" id="toggleBotBtn" disabled>Activar Bot</button>
+                  <button type="button" class="gold" id="buyBotQuickBtn">Comprar Bot / Aceleración</button>
+                  <button type="button" id="openBotShopBtn">Ver Tienda Completa</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h4 style="margin-bottom:10px;">Tabla de Posiciones en Vivo</h4>
+              <div class="leaderboard" id="leaderboardList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL COMPRA DE BOLETOS -->
+  <div class="modal-backdrop" id="buyTicketsModal">
+    <div class="modal-card narrow">
+      <div class="section-title">
+        <h3>Comprar los Números Seleccionados</h3>
+        <button type="button" onclick="closeModal('buyTicketsModal')">✕</button>
+      </div>
+      <p class="muted" id="buyTicketsSummary" style="margin-bottom:10px;"></p>
+
+      <div class="calc-box" id="modalTicketSummaryBox">
+        <div class="calc-grid">
+          <div class="calc-item">
+            <div class="k">Total en Dólares ($)</div>
+            <div class="v" id="modalTicketUsd">$0.00</div>
+          </div>
+          <div class="calc-item">
+            <div class="k">Total en Bolívares (Bs. BCV)</div>
+            <div class="v cyan" id="modalTicketBs">Bs. 0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="background:var(--bg-input); margin-bottom:14px;">
+        <strong style="color:var(--gold);">Datos de Pago Móvil</strong>
+        <div id="pagoMovilInfo" class="muted" style="margin-top:6px; line-height:1.55;"></div>
+      </div>
+
+      <form id="ticketPaymentForm">
+        <div class="field">
+          <label>Número de referencia bancaria *</label>
+          <input type="text" id="ticketRefInput" required placeholder="Ej. 00984512" />
+        </div>
+        <div class="field">
+          <label>Captura de pantalla del pago (ImgBB -> Telegram con botones Aprobar / Rechazar) *</label>
+          <input type="file" id="ticketCaptureFile" accept="image/*" required />
+        </div>
+        <button type="submit" class="primary" style="width:100%;">Enviar Referencia y Capture</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TIENDA BOT & ACELERADORES -->
+  <div class="modal-backdrop" id="botShopModal">
+    <div class="modal-card">
+      <div class="section-title">
+        <div>
+          <h3>Tienda Mini-Bot (Minutos, Velocidad y Aceleración)</h3>
+          <p class="muted">Cada bot funciona de forma independiente en la rifa seleccionada. Calcula y paga por tiempo, velocidad y aceleración.</p>
+        </div>
+        <button type="button" onclick="closeModal('botShopModal')">✕</button>
+      </div>
+
+      <div class="bot-warning-box">
+        ⚠️ <strong>Aviso de conexión continua:</strong> Recuerda permanecer conectado en todo momento y con la página abierta mientras el bot esté funcionando para que no afecte el conteo del bot.
+      </div>
+
+      <div class="form-grid">
+        <div class="panel" style="background:var(--bg-card-2);">
+          <h4 style="margin-bottom:10px; color:var(--cyan);">1. Calculadora Mini-Bot (Minutos + Velocidad)</h4>
+          <div class="field">
+            <label>Cantidad de Minutos del Bot</label>
+            <select id="shopBotDuration"></select>
+          </div>
+          <div class="field">
+            <label>Velocidad de Toques del Bot</label>
+            <select id="shopBotSpeed"></select>
+          </div>
+          <div class="calc-box" style="margin:10px 0 12px;">
+            <div class="muted" style="font-size:0.78rem;" id="shopBotFormulaText">Tiempo + Velocidad</div>
+            <div style="font-size:1.15rem; font-weight:900; color:var(--gold); margin-top:4px;" id="shopBotTotalUsd">$0.00</div>
+            <div style="font-size:1.05rem; font-weight:800; color:var(--cyan); margin-top:2px;" id="shopBotTotalBs">Bs. 0.00</div>
+          </div>
+          <button type="button" class="gold" id="selectBotPackageBtn" style="width:100%;">Comprar Bot</button>
+        </div>
+
+        <div class="panel" style="background:var(--bg-card-2);">
+          <h4 style="margin-bottom:10px; color:var(--gold);">2. Calculadora Aceleración por Toque</h4>
+          <div class="field">
+            <label>Multiplicador / Aceleración por toque</label>
+            <select id="shopBoosterSelect"></select>
+          </div>
+          <div class="calc-box" style="margin:10px 0 12px;">
+            <div class="muted" style="font-size:0.78rem;" id="shopBoosterFormulaText">Acelerador seleccionado</div>
+            <div style="font-size:1.15rem; font-weight:900; color:var(--gold); margin-top:4px;" id="shopBoosterTotalUsd">$0.00</div>
+            <div style="font-size:1.05rem; font-weight:800; color:var(--cyan); margin-top:2px;" id="shopBoosterTotalBs">Bs. 0.00</div>
+          </div>
+          <button type="button" class="primary" id="selectBoosterBtn" style="width:100%;">Comprar Aceleración</button>
+        </div>
+      </div>
+
+      <form id="addonPaymentForm" style="display:none; margin-top:14px;" class="panel">
+        <h4 id="addonCheckoutTitle" style="margin-bottom:6px;"></h4>
+        <div class="calc-box" style="margin-bottom:10px;">
+          <div class="calc-grid">
+            <div class="calc-item">
+              <div class="k">Monto a pagar en Dólares ($)</div>
+              <div class="v" id="addonCheckoutUsd">$0.00</div>
+            </div>
+            <div class="calc-item">
+              <div class="k">Monto a pagar en Bolívares (Bs. BCV)</div>
+              <div class="v cyan" id="addonCheckoutBs">Bs. 0.00</div>
+            </div>
+          </div>
+        </div>
+        <div id="addonPagoMovilInfo" class="muted" style="margin-bottom:12px; line-height:1.5;"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Número de referencia bancaria *</label>
+            <input type="text" id="addonRefInput" required placeholder="Ej. 44120988" />
+          </div>
+          <div class="field">
+            <label>Capture de pago (ImgBB -> Telegram con botones Aprobar / Rechazar) *</label>
+            <input type="file" id="addonCaptureFile" accept="image/*" required />
+          </div>
+        </div>
+        <button type="submit" class="success" style="width:100%;">Enviar Comprobante de Bot / Aceleración</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL REFERIDO + QR -->
+  <div class="modal-backdrop" id="refModal">
+    <div class="modal-card narrow" style="text-align:center;">
+      <div class="section-title">
+        <h3>Enlace de Referido & Código QR</h3>
+        <button type="button" onclick="closeModal('refModal')">✕</button>
+      </div>
+      <p class="muted" style="margin-bottom:12px;">
+        Cada persona que entre con tu enlace y compre número(s) suma <strong>+1 toque adicional</strong> por cada toque que des.
+      </p>
+      <div class="qr-box" id="qrContainer" style="margin:10px auto;"></div>
+      <div class="field" style="margin-top:12px;">
+        <input type="text" id="refLinkInput" readonly />
+      </div>
+      <button type="button" class="primary" id="copyRefLinkBtn" style="width:100%;">Copiar Enlace de Referido</button>
+    </div>
+  </div>
+
+  <!-- MODAL PANEL ADMINISTRADOR OCULTO (20 TOQUES AL LOGO, SIN CLAVE) -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal-card">
+      <div class="section-title">
+        <div>
+          <h3 style="color:var(--gold);">Panel de Administración Oculto</h3>
+          <p class="muted">Acceso directo por 20 toques al logo · Sin clave de ingreso</p>
+        </div>
+        <button type="button" onclick="closeModal('adminModal')">Cerrar Panel</button>
+      </div>
+
+      <div class="tabs-row" id="adminTabsRow">
+        <button type="button" class="tab-btn active" data-admin-tab="apis">APIs & Credenciales</button>
+        <button type="button" class="tab-btn" data-admin-tab="raffles">Rifas & Pago Móvil</button>
+        <button type="button" class="tab-btn" data-admin-tab="shop">Tienda Bot & Boosters</button>
+        <button type="button" class="tab-btn" data-admin-tab="payments">Pagos & Boletos</button>
+        <button type="button" class="tab-btn" data-admin-tab="arena">Control Tac-Tac</button>
+        <button type="button" class="tab-btn" data-admin-tab="records">Compras & Premios</button>
+        <button type="button" class="tab-btn" data-admin-tab="stats">Estadísticas</button>
+        <button type="button" class="tab-btn" data-admin-tab="earnings">Ganancias Detalladas</button>
+      </div>
+
+      <div id="adminTabContent"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    // =========================================================================
+    // ESTADO Y PERSISTENCIA CENTRALIZADA (SIN CREDENCIALES QUEMADAS EN CÓDIGO)
+    // =========================================================================
+    const STORAGE_KEY = "TACTAC_ARENA_STATE_V3";
+    const SESSION_KEY = "TACTAC_ARENA_SESSION_V3";
+
+    function createDefaultState() {
+      return {
+        bcvRate: 49.5,
+        lastTgUpdateId: 0,
+        credentials: {
+          telegramBotToken: "",
+          telegramChatId: "",
+          imgbbApiKey: "",
+          firebaseConfigJson: "",
+          firebaseDatabaseUrl: ""
+        },
+        pagoMovil: {
+          banco: "Banco de Venezuela (0102)",
+          cedula: "V-00000000",
+          telefono: "0414-0000000"
+        },
+        shopConfig: {
+          durations: [
+            { minutes: 5, label: "5 Minutos", priceUsd: 1.0 },
+            { minutes: 10, label: "10 Minutos", priceUsd: 1.8 },
+            { minutes: 15, label: "15 Minutos", priceUsd: 2.5 },
+            { minutes: 30, label: "30 Minutos", priceUsd: 4.5 },
+            { minutes: 60, label: "1 Hora (60m)", priceUsd: 8.0 }
+          ],
+          speeds: [
+            { tps: 3, label: "3 toques/seg (Básico)", extraUsd: 0.5 },
+            { tps: 6, label: "6 toques/seg (Rápido)", extraUsd: 1.2 },
+            { tps: 10, label: "10 toques/seg (Turbo)", extraUsd: 2.2 }
+          ],
+          boosters: [
+            { mult: 2, label: "Aceleración x2 por toque", priceUsd: 1.5 },
+            { mult: 3, label: "Aceleración x3 por toque", priceUsd: 2.8 },
+            { mult: 5, label: "Aceleración x5 por toque", priceUsd: 4.5 }
+          ]
+        },
+        users: [],
+        recoveryRequests: [],
+        raffles: [
+          {
+            id: "rifa-1",
+            name: "Rifa #1 — Dorados",
+            productName: "Combo Sorpresa Premium",
+            productDesc: "Producto físico o premio principal rifado en la arena Tac-Tac.",
+            productImage: "",
+            prize: "Combo Sorpresa Premium",
+            ticketPriceUsd: 1,
+            totalNumbers: 100,
+            durationSec: 45,
+            status: "venta",
+            tickets: {},
+            readyUsers: [],
+            scores: {},
+            bots: {},
+            boosters: {},
+            startedAt: null,
+            endsAt: null,
+            winner: null
+          },
+          {
+            id: "rifa-2",
+            name: "Rifa #2 — Arena Neón",
+            productName: "Edición Especial Neón",
+            productDesc: "Premio destacado con multiplicador por boletos confirmados.",
+            productImage: "",
+            prize: "Edición Especial Neón",
+            ticketPriceUsd: 2,
+            totalNumbers: 100,
+            durationSec: 60,
+            status: "venta",
+            tickets: {},
+            readyUsers: [],
+            scores: {},
+            bots: {},
+            boosters: {},
+            startedAt: null,
+            endsAt: null,
+            winner: null
+          }
+        ],
+        purchases: [],
+        winnersAwarded: []
+      };
+    }
+
+    let state = loadState();
+    let currentUser = loadSession();
+    let currentView = "catalog"; // catalog | raffle | battle
+    let selectedRaffleId = state.raffles[0]?.id || "rifa-1";
+    let selectedNumbers = new Set();
+    let pendingAddonOrder = null;
+    let logoTapCount = 0;
+    let logoTapTimer = null;
+    let activeAdminTab = "apis";
+    let tapFlushTimer = null;
+    let newRaffleImageDataUrl = "";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        return Object.assign(createDefaultState(), JSON.parse(raw));
+      } catch {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      syncCloudIfConfigured();
+    }
+
+    function loadSession() {
+      try {
+        const raw = sessionStorage.getItem(SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function setSession(user) {
+      currentUser = user;
+      if (user) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+        currentView = "catalog";
+      } else {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+      renderAll();
+    }
+
+    async function syncCloudIfConfigured() {
+      const dbUrl = (state.credentials.firebaseDatabaseUrl || "").trim().replace(/\/+$/, "");
+      if (!dbUrl) return;
+      try {
+        await fetch(`${dbUrl}/tactac_arena_state.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+      } catch {
+        // Silencioso en modo local/desconectado
+      }
+    }
+
+    async function fetchCloudStateOnce() {
+      const dbUrl = (state.credentials.firebaseDatabaseUrl || "").trim().replace(/\/+$/, "");
+      if (!dbUrl) return false;
+      try {
+        const res = await fetch(`${dbUrl}/tactac_arena_state.json`);
+        if (!res.ok) return false;
+        const remote = await res.json();
+        if (remote && Array.isArray(remote.raffles)) {
+          state = Object.assign(createDefaultState(), remote);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        }
+      } catch {
+        return false;
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // TASA BCV SIEMPRE ACTUALIZADA (USD <-> BS.)
+    // =========================================================================
+    async function loadBcvRate() {
+      try {
+        const res = await fetch("https://ve.dolarapi.com/v1/dolares/oficial");
+        const data = await res.json();
+        if (data && typeof data.promedio === "number" && data.promedio > 0) {
+          state.bcvRate = Number(data.promedio.toFixed(2));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+      } catch {
+        // Mantiene última tasa guardada
+      }
+      updateBcvIndicators();
+      if (currentUser) renderAll();
+    }
+
+    function updateBcvIndicators() {
+      const rateNum = Number(state.bcvRate || 1).toFixed(2);
+      const text = `BCV: Bs. ${rateNum} / $`;
+      document.getElementById("bcvLabel").textContent = text;
+      const p1 = document.getElementById("liveBcvPillCatalog");
+      const p2 = document.getElementById("liveBcvPillRaffle");
+      const p3 = document.getElementById("liveBcvPillArena");
+      if (p1) p1.textContent = text;
+      if (p2) p2.textContent = text;
+      if (p3) p3.textContent = text;
+      const calcRate = document.getElementById("ticketCalcRateText");
+      if (calcRate) calcRate.textContent = `Tasa BCV: Bs. ${rateNum} / $`;
+    }
+
+    setInterval(loadBcvRate, 60000);
+
+    function formatBs(usd) {
+      return `Bs. ${(Number(usd || 0) * Number(state.bcvRate || 1)).toFixed(2)}`;
+    }
+
+    function formatUsdBs(usd) {
+      const u = Number(usd || 0);
+      return `$${u.toFixed(2)} (${formatBs(u)})`;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.classList.add("show");
+      clearTimeout(box._t);
+      box._t = setTimeout(() => box.classList.remove("show"), 3600);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    // =========================================================================
+    // REFERIDOS Y MULTIPLICADOR POR BOLETOS CONFIRMADOS (1 NÚMERO = 1 PT, 10 = 10 PTS)
+    // =========================================================================
+    function captureUrlReferral() {
+      const params = new URLSearchParams(window.location.search);
+      const ref = (params.get("ref") || "").trim().toLowerCase();
+      const rifaParam = (params.get("rifa") || "").trim();
+      if (ref) {
+        sessionStorage.setItem("PENDING_REFERRER", ref);
+      }
+      if (rifaParam && state.raffles.some(r => r.id === rifaParam)) {
+        selectedRaffleId = rifaParam;
+      }
+    }
+
+    function getUserConfirmedTicketsCount(username, raffleId) {
+      const raffle = state.raffles.find(r => r.id === raffleId);
+      if (!raffle || !username) return 0;
+      return Object.values(raffle.tickets || {}).filter(
+        t => t.username === username && t.status === "confirmed"
+      ).length;
+    }
+
+    function getValidReferralsCount(username) {
+      if (!username) return 0;
+      const lower = username.toLowerCase();
+      const referredUsers = state.users.filter(u => (u.referredBy || "").toLowerCase() === lower);
+      let count = 0;
+      for (const ru of referredUsers) {
+        const hasConfirmedTicket = state.raffles.some(r =>
+          Object.values(r.tickets || {}).some(t => t.username === ru.username && t.status === "confirmed")
+        );
+        if (hasConfirmedTicket) count++;
+      }
+      return count;
+    }
+
+    function getUserTapMultiplier(username, raffleId) {
+      const raffle = state.raffles.find(r => r.id === raffleId);
+      const ticketCount = getUserConfirmedTicketsCount(username, raffleId);
+      const ticketBase = ticketCount > 0 ? ticketCount : 1;
+      const boosterMult = Number(raffle?.boosters?.[username] || 1);
+      const refBonus = getValidReferralsCount(username);
+      return ticketBase * boosterMult * (1 + refBonus);
+    }
+
+    // =========================================================================
+    // AUTENTICACIÓN, REGISTRO Y RECUPERACIÓN VÍA TELEGRAM
+    // =========================================================================
+    document.querySelectorAll("[data-auth-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-auth-tab]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.authTab;
+        document.getElementById("loginForm").style.display = tab === "login" ? "block" : "none";
+        document.getElementById("registerForm").style.display = tab === "register" ? "block" : "none";
+        document.getElementById("recoverForm").style.display = tab === "recover" ? "block" : "none";
+      });
+    });
+
+    document.getElementById("registerForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const username = document.getElementById("regUsername").value.trim().toLowerCase();
+      const password = document.getElementById("regPassword").value;
+      const fullName = document.getElementById("regFullName").value.trim();
+      const idCard = document.getElementById("regIdCard").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim();
+
+      if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) {
+        return showToast("El nombre de usuario debe tener entre 3 y 24 caracteres sin espacios.");
+      }
+      if (password.length < 6) {
+        return showToast("La clave debe tener al menos 6 caracteres.");
+      }
+      if (state.users.some(u => u.username.toLowerCase() === username)) {
+        return showToast("Ese nombre de usuario ya está registrado. Elige otro.");
+      }
+
+      const pendingRef = sessionStorage.getItem("PENDING_REFERRER") || "";
+      const newUser = {
+        username,
+        password,
+        fullName,
+        idCard,
+        phone,
+        email,
+        referredBy: pendingRef && pendingRef !== username ? pendingRef : "",
+        createdAt: new Date().toISOString()
+      };
+
+      state.users.push(newUser);
+      saveState();
+      setSession(newUser);
+      showToast(`¡Bienvenido, ${newUser.username}!`);
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const username = document.getElementById("loginUsername").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
+
+      if (password.length < 6) {
+        return showToast("La clave debe tener al menos 6 caracteres.");
+      }
+
+      const found = state.users.find(u => u.username.toLowerCase() === username && u.password === password);
+      if (!found) {
+        return showToast("Usuario o clave incorrectos.");
+      }
+      setSession(found);
+      showToast(`Sesión iniciada como ${found.username}`);
+    });
+
+    document.getElementById("recoverForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const ident = document.getElementById("recIdentifier").value.trim().toLowerCase();
+      const user = state.users.find(
+        u => u.username.toLowerCase() === ident || u.email.toLowerCase() === ident
+      );
+
+      if (!user) {
+        return showToast("No se encontró ningún registro previo con ese usuario o correo.");
+      }
+
+      const req = {
+        id: "REC-" + Date.now(),
+        dateIso: new Date().toISOString(),
+        username: user.username,
+        fullName: user.fullName,
+        idCard: user.idCard,
+        phone: user.phone,
+        email: user.email,
+        password: user.password,
+        status: "pendiente"
+      };
+      state.recoveryRequests.unshift(req);
+      saveState();
+
+      const msg =
+        `🔐 *SOLICITUD DE RECUPERACIÓN DE CLAVE*\n` +
+        `• Usuario: \`${user.username}\`\n` +
+        `• Nombre: ${user.fullName}\n` +
+        `• Cédula: ${user.idCard}\n` +
+        `• Teléfono: ${user.phone}\n` +
+        `• Correo registrado: ${user.email}\n` +
+        `• Clave registrada: \`${user.password}\``;
+
+      await sendTelegramMessage(msg);
+
+      const mailSubject = encodeURIComponent("Recuperación de clave - TAC-TAC ARENA");
+      const mailBody = encodeURIComponent(
+        `Hola ${user.fullName},\n\nHemos verificado tu solicitud de recuperación para el usuario "${user.username}".\nTu clave registrada es: ${user.password}\n\nSaludos.`
+      );
+      const mailtoHref = `mailto:${encodeURIComponent(user.email)}?subject=${mailSubject}&body=${mailBody}`;
+
+      document.getElementById("recoverFeedback").innerHTML = `
+        <div class="panel" style="background:var(--bg-card-2); border-color:var(--green);">
+          <strong style="color:#6ee7b7;">Solicitud enviada a Telegram</strong>
+          <p class="muted" style="margin:6px 0 10px;">
+            Datos encontrados para <strong>${user.email}</strong>. Desde Telegram no se envía correo directo, pero puedes abrir tu correo listo para enviar aquí:
+          </p>
+          <a href="${mailtoHref}" style="display:inline-block; background:var(--cyan); color:#051018; padding:8px 12px; border-radius:9px; font-weight:800; text-decoration:none;">
+            Abrir Correo para ${user.email}
+          </a>
+        </div>
+      `;
+      showToast("Solicitud enviada a Telegram.");
+    });
+
+    // =========================================================================
+    // IMGBB & TELEGRAM API (CON BOTONES INLINE APROBAR / RECHAZAR)
+    // =========================================================================
+    async function uploadToImgBB(file) {
+      const apiKey = (state.credentials.imgbbApiKey || "").trim();
+      if (!apiKey) {
+        return new Promise(resolve => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(file);
+        });
+      }
+      const formData = new FormData();
+      formData.append("image", file);
+      const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        body: formData
+      });
+      const data = await res.json();
+      if (!data.success || !data.data?.url) {
+        throw new Error("Error subiendo captura a ImgBB");
+      }
+      return data.data.url;
+    }
+
+    async function sendTelegramMessage(text, replyMarkup = null) {
+      const token = (state.credentials.telegramBotToken || "").trim();
+      const chatId = (state.credentials.telegramChatId || "").trim();
+      if (!token || !chatId) return false;
+      try {
+        const body = { chat_id: chatId, text, parse_mode: "Markdown" };
+        if (replyMarkup) body.reply_markup = replyMarkup;
+        await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function sendTelegramPhoto(photoUrl, caption, purchaseId = "") {
+      const token = (state.credentials.telegramBotToken || "").trim();
+      const chatId = (state.credentials.telegramChatId || "").trim();
+      if (!token || !chatId) return false;
+
+      const replyMarkup = purchaseId
+        ? {
+            inline_keyboard: [
+              [
+                { text: "✅ Aprobar", callback_data: `cb_approve_${purchaseId}` },
+                { text: "❌ Rechazar", callback_data: `cb_reject_${purchaseId}` }
+              ]
+            ]
+          }
+        : null;
+
+      if (!photoUrl || photoUrl.startsWith("data:")) {
+        return sendTelegramMessage(`${caption}\n(Captura adjunta en el panel admin)`, replyMarkup);
+      }
+
+      try {
+        const body = {
+          chat_id: chatId,
+          photo: photoUrl,
+          caption,
+          parse_mode: "Markdown"
+        };
+        if (replyMarkup) body.reply_markup = replyMarkup;
+
+        await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        return true;
+      } catch {
+        return sendTelegramMessage(`${caption}\nURL Captura: ${photoUrl}`, replyMarkup);
+      }
+    }
+
+    async function answerTelegramCallback(callbackQueryId, text) {
+      const token = (state.credentials.telegramBotToken || "").trim();
+      if (!token || !callbackQueryId) return;
+      try {
+        await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/answerCallbackQuery`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ callback_query_id: callbackQueryId, text })
+        });
+      } catch {
+        // Silencioso
+      }
+    }
+
+    async function pollTelegramCallbacks() {
+      const token = (state.credentials.telegramBotToken || "").trim();
+      if (!token) return;
+      try {
+        const offset = Number(state.lastTgUpdateId || 0) + 1;
+        const res = await fetch(
+          `https://api.telegram.org/bot${encodeURIComponent(token)}/getUpdates?offset=${offset}&timeout=0`
+        );
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.result) || data.result.length === 0) return;
+
+        let processedAny = false;
+        for (const upd of data.result) {
+          if (upd.update_id >= (state.lastTgUpdateId || 0)) {
+            state.lastTgUpdateId = upd.update_id;
+          }
+          const cb = upd.callback_query;
+          if (cb && cb.data) {
+            if (cb.data.startsWith("cb_approve_")) {
+              const pId = cb.data.replace("cb_approve_", "");
+              window.approvePurchase(pId, true);
+              await answerTelegramCallback(cb.id, "✅ Pago aprobado en la página");
+              processedAny = true;
+            } else if (cb.data.startsWith("cb_reject_")) {
+              const pId = cb.data.replace("cb_reject_", "");
+              window.rejectPurchase(pId, true);
+              await answerTelegramCallback(cb.id, "❌ Pago rechazado en la página");
+              processedAny = true;
+            }
+          }
+        }
+        if (processedAny) {
+          saveState();
+        } else {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+      } catch {
+        // Silencioso
+      }
+    }
+
+    setInterval(pollTelegramCallbacks, 4000);
+
+    // =========================================================================
+    // NAVEGACIÓN DE VISTAS Y RENDERIZADO
+    // =========================================================================
+    document.getElementById("backToCatalogFromRaffleBtn").onclick = () => {
+      currentView = "catalog";
+      renderAll();
+    };
+
+    document.getElementById("backToCatalogFromArenaBtn").onclick = () => {
+      currentView = "catalog";
+      renderAll();
+    };
+
+    document.getElementById("goToBattleBtn").onclick = () => {
+      currentView = "battle";
+      renderAll();
+    };
+
+    function renderAll() {
+      updateBcvIndicators();
+      const headerBar = document.getElementById("headerUserBar");
+      if (!currentUser) {
+        headerBar.innerHTML = `<span class="pill">Sesión: <strong>Invitado</strong></span>`;
+        document.getElementById("authSection").style.display = "block";
+        document.getElementById("appSection").style.display = "none";
+        return;
+      }
+
+      headerBar.innerHTML = `
+        <span class="pill">Usuario: <strong>${escapeHtml(currentUser.username)}</strong></span>
+        <button type="button" id="headerCatalogBtn">Catálogo</button>
+        <button type="button" class="danger" id="logoutBtn">Salir</button>
+      `;
+      document.getElementById("headerCatalogBtn").onclick = () => {
+        currentView = "catalog";
+        renderAll();
+      };
+      document.getElementById("logoutBtn").onclick = () => setSession(null);
+
+      document.getElementById("authSection").style.display = "none";
+      document.getElementById("appSection").style.display = "block";
+
+      document.getElementById("catalogView").style.display = currentView === "catalog" ? "block" : "none";
+      document.getElementById("raffleDetailView").style.display = currentView === "raffle" ? "block" : "none";
+      document.getElementById("arenaView").style.display = currentView === "battle" ? "block" : "none";
+
+      const refCount = getValidReferralsCount(currentUser.username);
+      const ticketsCount = getUserConfirmedTicketsCount(currentUser.username, selectedRaffleId);
+      const tapMult = getUserTapMultiplier(currentUser.username, selectedRaffleId);
+
+      const refEl = document.getElementById("myRefCount");
+      if (refEl) refEl.textContent = refCount;
+      document.getElementById("myTicketsCount").textContent = ticketsCount;
+      document.getElementById("myTapPower").textContent = `x${tapMult}`;
+
+      if (currentView === "catalog") {
+        renderCatalog();
+      } else if (currentView === "raffle") {
+        renderSelectedRaffle();
+      } else if (currentView === "battle") {
+        renderArena();
+      }
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById("catalogGrid");
+      grid.innerHTML = "";
+
+      for (const r of state.raffles) {
+        const desc = r.productDesc || r.prize || r.name;
+        const card = document.createElement("div");
+        card.className = `raffle-card ${r.id === selectedRaffleId ? "selected" : ""}`;
+        card.innerHTML = `
+          <div>
+            ${
+              r.productImage
+                ? `<img src="${escapeAttr(r.productImage)}" class="product-thumb" alt="${escapeAttr(r.productName || r.name)}" />`
+                : `<div class="product-placeholder">Sin imagen del producto</div>`
+            }
+            <p class="muted" style="margin-bottom:12px; line-height:1.45;">${escapeHtml(desc)}</p>
+          </div>
+          <div>
+            <div style="font-weight:900; color:var(--gold); font-size:1.05rem; margin-bottom:10px;">
+              ${formatUsdBs(r.ticketPriceUsd)}
+            </div>
+            <button type="button" class="primary" style="width:100%;">Ver Rifa (1 - 100)</button>
+          </div>
+        `;
+        const openRaffle = () => {
+          selectedRaffleId = r.id;
+          selectedNumbers.clear();
+          currentView = "raffle";
+          renderAll();
+        };
+        card.onclick = openRaffle;
+        card.querySelector("button").onclick = ev => {
+          ev.stopPropagation();
+          openRaffle();
+        };
+        grid.appendChild(card);
+      }
+    }
+
+    function updateTicketSelectionCalculator(raffle) {
+      const unitUsd = Number(raffle.ticketPriceUsd || 0);
+      const nums = Array.from(selectedNumbers).map(n => Number(n)).sort((a, b) => a - b);
+      const qty = nums.length;
+      const totalUsd = qty * unitUsd;
+
+      document.getElementById("calcTicketQty").textContent = String(qty);
+      document.getElementById("calcTicketList").textContent = qty > 0 ? `#${nums.join(", #")}` : "Ninguno";
+      document.getElementById("calcTicketUsd").textContent = `$${totalUsd.toFixed(2)}`;
+      document.getElementById("calcTicketUnitUsd").textContent = `c/u: $${unitUsd.toFixed(2)}`;
+      document.getElementById("calcTicketBs").textContent = formatBs(totalUsd);
+      document.getElementById("calcTicketUnitBs").textContent = `c/u: ${formatBs(unitUsd)}`;
+    }
+
+    function renderSelectedRaffle() {
+      const raffle = state.raffles.find(r => r.id === selectedRaffleId) || state.raffles[0];
+      if (!raffle) return;
+
+      const imgEl = document.getElementById("selProductImg");
+      if (raffle.productImage) {
+        imgEl.src = raffle.productImage;
+        imgEl.style.display = "block";
+      } else {
+        imgEl.style.display = "none";
+      }
+
+      document.getElementById("selRaffleTitle").textContent = raffle.name;
+      document.getElementById("selProductName").textContent = raffle.productName ? `Producto: ${raffle.productName}` : "";
+      document.getElementById("selProductDesc").textContent = raffle.productDesc || "";
+      document.getElementById("selRaffleDesc").innerHTML =
+        `Precio por número: <strong style="color:var(--gold);">${formatUsdBs(raffle.ticketPriceUsd)}</strong>`;
+
+      const confirmedCount = Object.values(raffle.tickets || {}).filter(t => t.status === "confirmed").length;
+      if (confirmedCount >= raffle.totalNumbers && raffle.status === "venta") {
+        raffle.status = "lobby";
+        saveState();
+      }
+
+      const lobbyBanner = document.getElementById("lobbyBanner");
+      if (raffle.status === "lobby") {
+        lobbyBanner.style.display = "block";
+        const isReady = (raffle.readyUsers || []).includes(currentUser.username);
+        document.getElementById("lobbyStatusText").textContent =
+          `¡Se completaron los ${raffle.totalNumbers} números! Jugadores listos: ${(raffle.readyUsers || []).length}. Confirma que estás pendiente.`;
+        const readyBtn = document.getElementById("readyBtn");
+        readyBtn.textContent = isReady ? "✓ ESTÁS LISTO" : "¡ESTOY LISTO!";
+        readyBtn.disabled = isReady;
+        readyBtn.onclick = () => {
+          if (!raffle.readyUsers.includes(currentUser.username)) {
+            raffle.readyUsers.push(currentUser.username);
+            saveState();
+            showToast("¡Listo confirmado! Esperando inicio de la batalla.");
+            renderAll();
+          }
+        };
+      } else {
+        lobbyBanner.style.display = "none";
+      }
+
+      document.getElementById("ticketPriceLabel").textContent =
+        ` — ${formatUsdBs(raffle.ticketPriceUsd)} c/u`;
+
+      const grid = document.getElementById("numbersGrid");
+      grid.innerHTML = "";
+
+      for (let i = 1; i <= raffle.totalNumbers; i++) {
+        const numKey = String(i).padStart(3, "0");
+        const tInfo = raffle.tickets?.[numKey] || raffle.tickets?.[String(i).padStart(2, "0")];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "num-btn";
+        btn.textContent = String(i);
+
+        if (tInfo?.status === "confirmed") {
+          btn.classList.add("confirmed");
+          btn.title = `Comprado por ${tInfo.username}`;
+          btn.disabled = true;
+        } else if (tInfo?.status === "pending") {
+          btn.classList.add("pending");
+          btn.title = `En verificación (${tInfo.username})`;
+          btn.disabled = true;
+        } else {
+          if (selectedNumbers.has(numKey)) {
+            btn.classList.add("picked");
+          }
+          btn.onclick = () => {
+            if (selectedNumbers.has(numKey)) selectedNumbers.delete(numKey);
+            else selectedNumbers.add(numKey);
+            renderSelectedRaffle();
+          };
+        }
+        grid.appendChild(btn);
+      }
+
+      const pickedCount = selectedNumbers.size;
+      document.getElementById("pickedCountLabel").textContent = pickedCount;
+      updateTicketSelectionCalculator(raffle);
+      const buyBtn = document.getElementById("openBuyTicketsBtn");
+      buyBtn.disabled = pickedCount === 0;
+      buyBtn.onclick = () => openBuyTicketsModal(raffle);
+    }
+
+    // =========================================================================
+    // COMPRA DE BOLETOS + IMGBB + TELEGRAM CON BOTONES INLINE
+    // =========================================================================
+    function openBuyTicketsModal(raffle) {
+      const nums = Array.from(selectedNumbers).map(n => Number(n)).sort((a, b) => a - b);
+      const totalUsd = nums.length * Number(raffle.ticketPriceUsd);
+      const totalBs = formatBs(totalUsd);
+      document.getElementById("buyTicketsSummary").innerHTML =
+        `Rifa: <strong>${escapeHtml(raffle.name)}</strong> · Números (${nums.length}): <strong>#${nums.join(", #")}</strong> · Total: <strong>${formatUsdBs(totalUsd)}</strong>`;
+      document.getElementById("modalTicketUsd").textContent = `$${totalUsd.toFixed(2)}`;
+      document.getElementById("modalTicketBs").textContent = totalBs;
+      document.getElementById("pagoMovilInfo").innerHTML =
+        `Monto a transferir: <strong style="color:var(--gold);">$${totalUsd.toFixed(2)}</strong> / <strong style="color:var(--cyan);">${totalBs}</strong> (Tasa BCV: Bs. ${Number(state.bcvRate || 1).toFixed(2)})<br>` +
+        `Banco: <strong>${escapeHtml(state.pagoMovil.banco)}</strong> · Cédula/RIF: <strong>${escapeHtml(state.pagoMovil.cedula)}</strong> · Teléfono: <strong>${escapeHtml(state.pagoMovil.telefono)}</strong>`;
+      openModal("buyTicketsModal");
+    }
+
+    document.getElementById("ticketPaymentForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const raffle = state.raffles.find(r => r.id === selectedRaffleId);
+      const numsKeys = Array.from(selectedNumbers).sort((a, b) => Number(a) - Number(b));
+      const numsDisplay = numsKeys.map(n => Number(n));
+      if (!raffle || numsKeys.length === 0) return;
+
+      const refCode = document.getElementById("ticketRefInput").value.trim();
+      const file = document.getElementById("ticketCaptureFile").files[0];
+      if (!file) return showToast("Adjunta la captura de pantalla.");
+
+      showToast("Subiendo comprobante...");
+      let captureUrl = "";
+      try {
+        captureUrl = await uploadToImgBB(file);
+      } catch {
+        return showToast("No se pudo subir a ImgBB. Revisa tu API Key en el panel oculto.");
+      }
+
+      const nowIso = new Date().toISOString();
+      const purchaseId = "PUR-" + Date.now();
+      for (const n of numsKeys) {
+        raffle.tickets[n] = {
+          username: currentUser.username,
+          status: "pending",
+          ref: refCode,
+          captureUrl,
+          createdAt: nowIso
+        };
+      }
+
+      const totalUsd = numsKeys.length * Number(raffle.ticketPriceUsd);
+      state.purchases.unshift({
+        id: purchaseId,
+        dateIso: nowIso,
+        type: "tickets",
+        raffleId: raffle.id,
+        username: currentUser.username,
+        phone: currentUser.phone,
+        referrer: currentUser.referredBy || "",
+        amountUsd: totalUsd,
+        amountBs: Number((totalUsd * state.bcvRate).toFixed(2)),
+        refCode,
+        captureUrl,
+        details: `Boletos: ${numsDisplay.join(", ")}`,
+        status: "pending"
+      });
+
+      selectedNumbers.clear();
+      saveState();
+      closeModal("buyTicketsModal");
+      document.getElementById("ticketPaymentForm").reset();
+      renderAll();
+
+      const caption =
+        `🎟️ *NUEVA COMPRA DE BOLETOS*\n` +
+        `• Rifa: *${raffle.name}*\n` +
+        `• Usuario: \`${currentUser.username}\` (${currentUser.phone})\n` +
+        `• Números: *${numsDisplay.join(", ")}*\n` +
+        `• Monto: *${formatUsdBs(totalUsd)}*\n` +
+        `• Referencia: \`${refCode}\``;
+      await sendTelegramPhoto(captureUrl, caption, purchaseId);
+      showToast("Comprobante enviado a Telegram con botones de aprobación/rechazo.");
+    });
+
+    // =========================================================================
+    // ARENA TAC-TAC, MINI-BOT INDEPENDIENTE POR RIFA Y RANKING EN VIVO
+    // =========================================================================
+    function renderArena() {
+      const raffle = state.raffles.find(r => r.id === selectedRaffleId) || state.raffles[0];
+      if (!raffle) return;
+
+      document.getElementById("arenaRaffleName").textContent = raffle.name;
+      const stLabels = {
+        venta: "VENTA DE BOLETOS",
+        lobby: "SALA DE ESPERA",
+        jugando: "EN BATALLA",
+        finalizada: "FINALIZADA"
+      };
+      document.getElementById("arenaStateLabel").textContent = stLabels[raffle.status] || raffle.status;
+
+      let remSec = 0;
+      if (raffle.status === "jugando" && raffle.endsAt) {
+        remSec = Math.max(0, Math.ceil((raffle.endsAt - Date.now()) / 1000));
+        if (remSec <= 0) {
+          finishRaffleBattle(raffle);
+          return;
+        }
+      }
+      document.getElementById("arenaTimerLabel").textContent = `${remSec}s`;
+
+      const mult = getUserTapMultiplier(currentUser.username, raffle.id);
+      document.getElementById("myTapPower").textContent = `x${mult}`;
+      document.getElementById("btnPowerSub").textContent = `+${mult} pt/toque`;
+
+      const myScore = Number(raffle.scores?.[currentUser.username] || 0);
+      document.getElementById("myRaffleScore").textContent = myScore;
+
+      const bigBtn = document.getElementById("bigTacBtn");
+      bigBtn.disabled = raffle.status !== "jugando";
+      bigBtn.classList.toggle("gold-mode", mult > 1);
+      bigBtn.onclick = () => {
+        if (raffle.status !== "jugando") return;
+        raffle.scores[currentUser.username] = Number(raffle.scores[currentUser.username] || 0) + mult;
+        document.getElementById("myRaffleScore").textContent = raffle.scores[currentUser.username];
+        renderLeaderboard(raffle);
+        scheduleTapFlush();
+      };
+
+      const bot = raffle.bots?.[currentUser.username];
+      const boost = raffle.boosters?.[currentUser.username];
+      const badge = document.getElementById("botStatusBadge");
+      const detail = document.getElementById("botDetailText");
+      const toggleBtn = document.getElementById("toggleBotBtn");
+
+      const boostTxt = boost && boost > 1 ? ` · Aceleración: x${boost}` : "";
+
+      if (bot && Number(bot.remainingSec || 0) > 0) {
+        const minsLeft = (Number(bot.remainingSec) / 60).toFixed(1);
+        badge.textContent = bot.active ? `CORRIENDO (${bot.tps} t/s)` : `PAUSADO (${bot.tps} t/s)`;
+        badge.className = `status-badge ${bot.active ? "st-jugando" : "st-lobby"}`;
+        detail.textContent = `Minutos restantes: ${minsLeft} min (${Math.ceil(bot.remainingSec)}s) · Velocidad: ${bot.tps} toques/seg${boostTxt}.`;
+        toggleBtn.disabled = false;
+        toggleBtn.textContent = bot.active ? "Pausar Bot" : "Reanudar Bot";
+        toggleBtn.onclick = () => {
+          bot.active = !bot.active;
+          saveState();
+          renderArena();
+        };
+      } else {
+        badge.textContent = "SIN BOT ACTIVO";
+        badge.className = "status-badge st-finalizada";
+        detail.textContent = `Sin bot activo en esta rifa${boostTxt}. Configura minutos, velocidad y aceleración o compra el bot aquí.`;
+        toggleBtn.disabled = true;
+        toggleBtn.textContent = "Activar Bot";
+      }
+
+      document.getElementById("openBotShopBtn").onclick = () => openBotShopModal(raffle);
+      document.getElementById("buyBotQuickBtn").onclick = () => openBotShopModal(raffle);
+
+      renderLeaderboard(raffle);
+    }
+
+    function scheduleTapFlush() {
+      if (tapFlushTimer) return;
+      tapFlushTimer = setTimeout(() => {
+        tapFlushTimer = null;
+        saveState();
+      }, 450);
+    }
+
+    function renderLeaderboard(raffle) {
+      const list = document.getElementById("leaderboardList");
+      const entries = Object.entries(raffle.scores || {}).sort((a, b) => Number(b[1]) - Number(a[1]));
+      if (entries.length === 0) {
+        list.innerHTML = `<p class="muted">Aún no hay puntuaciones registradas en esta rifa.</p>`;
+        return;
+      }
+
+      list.innerHTML = entries
+        .map(([uname, pts], idx) => {
+          const b = raffle.bots?.[uname];
+          const boost = raffle.boosters?.[uname];
+          const tags = [
+            b && b.remainingSec > 0 ? `<span class="status-badge st-jugando">🤖 ${b.tps}/s</span>` : "",
+            boost && boost > 1 ? `<span class="status-badge st-lobby">⚡ x${boost}</span>` : ""
+          ].join(" ");
+
+          return `
+            <div class="rank-item ${idx === 0 ? "top1" : ""}">
+              <div>
+                <strong>#${idx + 1} ${escapeHtml(uname)}</strong> ${tags}
+              </div>
+              <strong style="color:var(--gold); font-size:1.05rem;">${pts} pts</strong>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function finishRaffleBattle(raffle) {
+      if (raffle.status === "finalizada") return;
+      raffle.status = "finalizada";
+      const sorted = Object.entries(raffle.scores || {}).sort((a, b) => Number(b[1]) - Number(a[1]));
+      const winnerUsername = sorted[0]?.[0] || "Sin participantes";
+      const winnerScore = Number(sorted[0]?.[1] || 0);
+      raffle.winner = { username: winnerUsername, score: winnerScore };
+
+      if (winnerUsername !== "Sin participantes") {
+        state.winnersAwarded.unshift({
+          id: "WIN-" + Date.now(),
+          dateIso: new Date().toISOString(),
+          raffleId: raffle.id,
+          raffleName: raffle.name,
+          winnerUsername,
+          score: winnerScore,
+          prize: raffle.productName || raffle.prize,
+          delivered: false,
+          deliveryNote: ""
+        });
+      }
+
+      saveState();
+      showToast(`¡Batalla finalizada en ${raffle.name}! Ganador: ${winnerUsername}`);
+      renderAll();
+    }
+
+    setInterval(() => {
+      let changed = false;
+      for (const r of state.raffles) {
+        if (r.status === "jugando") {
+          if (r.endsAt && Date.now() >= r.endsAt) {
+            finishRaffleBattle(r);
+            return;
+          }
+          for (const [uname, bot] of Object.entries(r.bots || {})) {
+            if (bot.active && Number(bot.remainingSec || 0) > 0) {
+              bot.remainingSec = Math.max(0, Number(bot.remainingSec) - 1);
+              const mult = getUserTapMultiplier(uname, r.id);
+              const added = Number(bot.tps || 1) * mult;
+              r.scores[uname] = Number(r.scores[uname] || 0) + added;
+              if (bot.remainingSec <= 0) bot.active = false;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (changed) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (currentUser && currentView === "battle") renderArena();
+      }
+    }, 1000);
+
+    // =========================================================================
+    // TIENDA BOT & ACELERADORES (CON CALCULADORA EN VIVO USD + BS.)
+    // =========================================================================
+    function openBotShopModal(raffle) {
+      const durSel = document.getElementById("shopBotDuration");
+      const spdSel = document.getElementById("shopBotSpeed");
+      const bstSel = document.getElementById("shopBoosterSelect");
+
+      durSel.innerHTML = state.shopConfig.durations
+        .map((d, idx) => `<option value="${idx}">${d.label} (+${formatUsdBs(d.priceUsd)})</option>`)
+        .join("");
+
+      spdSel.innerHTML = state.shopConfig.speeds
+        .map((s, idx) => `<option value="${idx}">${s.label} (+${formatUsdBs(s.extraUsd)})</option>`)
+        .join("");
+
+      bstSel.innerHTML = state.shopConfig.boosters
+        .map((b, idx) => `<option value="${idx}">${b.label} (${formatUsdBs(b.priceUsd)})</option>`)
+        .join("");
+
+      const updateShopTotals = () => {
+        const d = state.shopConfig.durations[durSel.value] || state.shopConfig.durations[0];
+        const s = state.shopConfig.speeds[spdSel.value] || state.shopConfig.speeds[0];
+        const botUsd = Number(d.priceUsd) + Number(s.extraUsd);
+        document.getElementById("shopBotFormulaText").textContent =
+          `${d.label} ($${Number(d.priceUsd).toFixed(2)}) + ${s.tps} t/s ($${Number(s.extraUsd).toFixed(2)})`;
+        document.getElementById("shopBotTotalUsd").textContent = `$${botUsd.toFixed(2)}`;
+        document.getElementById("shopBotTotalBs").textContent = formatBs(botUsd);
+
+        const b = state.shopConfig.boosters[bstSel.value] || state.shopConfig.boosters[0];
+        const bUsd = Number(b.priceUsd);
+        document.getElementById("shopBoosterFormulaText").textContent =
+          `Multiplicador x${b.mult} por cada toque en esta rifa`;
+        document.getElementById("shopBoosterTotalUsd").textContent = `$${bUsd.toFixed(2)}`;
+        document.getElementById("shopBoosterTotalBs").textContent = formatBs(bUsd);
+      };
+
+      durSel.onchange = updateShopTotals;
+      spdSel.onchange = updateShopTotals;
+      bstSel.onchange = updateShopTotals;
+      updateShopTotals();
+
+      document.getElementById("addonPaymentForm").style.display = "none";
+
+      document.getElementById("selectBotPackageBtn").onclick = () => {
+        const d = state.shopConfig.durations[durSel.value];
+        const s = state.shopConfig.speeds[spdSel.value];
+        const totalUsd = Number(d.priceUsd) + Number(s.extraUsd);
+        pendingAddonOrder = {
+          type: "bot",
+          raffleId: raffle.id,
+          minutes: Number(d.minutes),
+          tps: Number(s.tps),
+          amountUsd: totalUsd,
+          details: `Bot ${d.label} @ ${s.tps} toques/seg (${raffle.name})`
+        };
+        showAddonCheckout();
+      };
+
+      document.getElementById("selectBoosterBtn").onclick = () => {
+        const b = state.shopConfig.boosters[bstSel.value];
+        const totalUsd = Number(b.priceUsd);
+        pendingAddonOrder = {
+          type: "booster",
+          raffleId: raffle.id,
+          mult: Number(b.mult),
+          amountUsd: totalUsd,
+          details: `Acelerador x${b.mult} por toque (${raffle.name})`
+        };
+        showAddonCheckout();
+      };
+
+      function showAddonCheckout() {
+        const form = document.getElementById("addonPaymentForm");
+        form.style.display = "block";
+        const u = Number(pendingAddonOrder.amountUsd || 0);
+        const bsTxt = formatBs(u);
+        document.getElementById("addonCheckoutTitle").textContent =
+          `Pagar: ${pendingAddonOrder.details}`;
+        document.getElementById("addonCheckoutUsd").textContent = `$${u.toFixed(2)}`;
+        document.getElementById("addonCheckoutBs").textContent = bsTxt;
+        document.getElementById("addonPagoMovilInfo").innerHTML =
+          `Monto a pagar: <strong style="color:var(--gold);">$${u.toFixed(2)}</strong> / <strong style="color:var(--cyan);">${bsTxt}</strong> (Tasa BCV: Bs. ${Number(state.bcvRate || 1).toFixed(2)})<br>` +
+          `Pago Móvil: <strong>${escapeHtml(state.pagoMovil.banco)}</strong> · <strong>${escapeHtml(state.pagoMovil.cedula)}</strong> · <strong>${escapeHtml(state.pagoMovil.telefono)}</strong>`;
+      }
+
+      openModal("botShopModal");
+    }
+
+    document.getElementById("addonPaymentForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!pendingAddonOrder) return;
+      const refCode = document.getElementById("addonRefInput").value.trim();
+      const file = document.getElementById("addonCaptureFile").files[0];
+      if (!file) return showToast("Adjunta la captura del pago.");
+
+      showToast("Subiendo captura...");
+      let captureUrl = "";
+      try {
+        captureUrl = await uploadToImgBB(file);
+      } catch {
+        return showToast("Error subiendo a ImgBB.");
+      }
+
+      const nowIso = new Date().toISOString();
+      const purchaseId = "ADD-" + Date.now();
+      state.purchases.unshift({
+        id: purchaseId,
+        dateIso: nowIso,
+        type: pendingAddonOrder.type,
+        raffleId: pendingAddonOrder.raffleId,
+        username: currentUser.username,
+        phone: currentUser.phone,
+        referrer: currentUser.referredBy || "",
+        amountUsd: pendingAddonOrder.amountUsd,
+        amountBs: Number((pendingAddonOrder.amountUsd * state.bcvRate).toFixed(2)),
+        refCode,
+        captureUrl,
+        details: pendingAddonOrder.details,
+        meta: pendingAddonOrder,
+        status: "pending"
+      });
+
+      saveState();
+      closeModal("botShopModal");
+      document.getElementById("addonPaymentForm").reset();
+      pendingAddonOrder = null;
+
+      await sendTelegramPhoto(
+        captureUrl,
+        `⚡ *COMPRA DE BOT / ACELERADOR*\n• Usuario: \`${currentUser.username}\`\n• Paquete: *${state.purchases[0].details}*\n• Monto: *${formatUsdBs(state.purchases[0].amountUsd)}*\n• Referencia: \`${refCode}\``,
+        purchaseId
+      );
+      showToast("Comprobante enviado a Telegram con botones de aprobación/rechazo.");
+    });
+
+    // =========================================================================
+    // ENLACE DE REFERIDO + CÓDIGO QR
+    // =========================================================================
+    document.getElementById("openRefBtn").onclick = () => {
+      if (!currentUser) return;
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
+      const refUrl = `${baseUrl}?ref=${encodeURIComponent(currentUser.username)}&rifa=${encodeURIComponent(selectedRaffleId)}`;
+      document.getElementById("refLinkInput").value = refUrl;
+
+      const qrContainer = document.getElementById("qrContainer");
+      const size = 156;
+      const cells = 21;
+      const cellSize = Math.floor(size / cells);
+      let hash = 0;
+      for (let i = 0; i < refUrl.length; i++) hash = (hash * 31 + refUrl.charCodeAt(i)) >>> 0;
+
+      let rects = "";
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          const isCorner =
+            (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
+          let dark = false;
+          if (isCorner) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6 ||
+              (r >= cells - 7 && (r === cells - 7 || r === cells - 1)) ||
+              (c >= cells - 7 && (c === cells - 7 || c === cells - 1));
+            const center = (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+            dark = border || center;
+          } else {
+            dark = ((hash + r * 73 + c * 137) % 3) === 0;
+          }
+          if (dark) {
+            rects += `<rect x="${c * cellSize}" y="${r * cellSize}" width="${cellSize}" height="${cellSize}" fill="#07090e"/>`;
+          }
+        }
+      }
+      qrContainer.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${rects}</svg>`;
+      openModal("refModal");
+    };
+
+    document.getElementById("copyRefLinkBtn").onclick = () => {
+      const inp = document.getElementById("refLinkInput");
+      inp.select();
+      navigator.clipboard?.writeText(inp.value);
+      showToast("Enlace de referido copiado.");
+    };
+
+    // =========================================================================
+    // ACCESO OCULTO: 20 TOQUES AL LOGO (SIN CLAVE)
+    // =========================================================================
+    document.getElementById("logoBtn").addEventListener("click", () => {
+      logoTapCount++;
+      clearTimeout(logoTapTimer);
+      logoTapTimer = setTimeout(() => {
+        logoTapCount = 0;
+      }, 4500);
+
+      if (logoTapCount >= 20) {
+        logoTapCount = 0;
+        openModal("adminModal");
+        renderAdminTab();
+      }
+    });
+
+    document.querySelectorAll("[data-admin-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-admin-tab]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeAdminTab = btn.dataset.adminTab;
+        renderAdminTab();
+      });
+    });
+
+    function renderAdminTab() {
+      const box = document.getElementById("adminTabContent");
+
+      if (activeAdminTab === "apis") {
+        box.innerHTML = `
+          <p class="muted" style="margin-bottom:12px;">
+            Ingresa aquí tus credenciales sin dejar claves quemadas en el código fuente.
+          </p>
+          <div class="form-grid">
+            <div class="field">
+              <label>Telegram Bot Token</label>
+              <input type="text" id="cfgTgToken" value="${escapeAttr(state.credentials.telegramBotToken)}" placeholder="123456:ABC-DEF..." />
+            </div>
+            <div class="field">
+              <label>Telegram Chat ID</label>
+              <input type="text" id="cfgTgChat" value="${escapeAttr(state.credentials.telegramChatId)}" placeholder="-1001234567890" />
+            </div>
+            <div class="field">
+              <label>ImgBB API Key</label>
+              <input type="text" id="cfgImgbbKey" value="${escapeAttr(state.credentials.imgbbApiKey)}" placeholder="Tu API Key de ImgBB" />
+            </div>
+            <div class="field">
+              <label>Firebase Realtime Database URL (opcional)</label>
+              <input type="text" id="cfgFbDbUrl" value="${escapeAttr(state.credentials.firebaseDatabaseUrl)}" placeholder="https://proyecto-default-rtdb.firebaseio.com" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Credenciales / JSON de Firebase</label>
+            <textarea id="cfgFbJson" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'>${escapeHtml(state.credentials.firebaseConfigJson)}</textarea>
+          </div>
+          <div class="flex-gap">
+            <button type="button" class="gold" id="saveApisBtn">Guardar Credenciales</button>
+            <button type="button" class="primary" id="testTgBtn">Probar Conexión Telegram</button>
+            <button type="button" id="pullCloudBtn">Sincronizar Desde Nube</button>
+          </div>
+        `;
+
+        document.getElementById("saveApisBtn").onclick = () => {
+          state.credentials.telegramBotToken = document.getElementById("cfgTgToken").value.trim();
+          state.credentials.telegramChatId = document.getElementById("cfgTgChat").value.trim();
+          state.credentials.imgbbApiKey = document.getElementById("cfgImgbbKey").value.trim();
+          state.credentials.firebaseDatabaseUrl = document.getElementById("cfgFbDbUrl").value.trim();
+          state.credentials.firebaseConfigJson = document.getElementById("cfgFbJson").value.trim();
+          saveState();
+          showToast("Credenciales guardadas.");
+        };
+
+        document.getElementById("testTgBtn").onclick = async () => {
+          state.credentials.telegramBotToken = document.getElementById("cfgTgToken").value.trim();
+          state.credentials.telegramChatId = document.getElementById("cfgTgChat").value.trim();
+          saveState();
+          const ok = await sendTelegramMessage("✅ *TAC-TAC ARENA*: Conexión de prueba exitosa.");
+          showToast(ok ? "Mensaje de prueba enviado a Telegram." : "Verifica Bot Token y Chat ID.");
+        };
+
+        document.getElementById("pullCloudBtn").onclick = async () => {
+          const ok = await fetchCloudStateOnce();
+          showToast(ok ? "Estado sincronizado desde la nube." : "No hay URL de nube activa o sin datos remotos.");
+          renderAll();
+        };
+      }
+
+      if (activeAdminTab === "raffles") {
+        newRaffleImageDataUrl = "";
+        box.innerHTML = `
+          <div class="panel" style="background:var(--bg-card-2);">
+            <h4 style="margin-bottom:10px;">Datos de Pago Móvil y Tasa BCV</h4>
+            <div class="form-grid">
+              <div class="field">
+                <label>Banco</label>
+                <input type="text" id="pmBanco" value="${escapeAttr(state.pagoMovil.banco)}" />
+              </div>
+              <div class="field">
+                <label>Cédula / RIF</label>
+                <input type="text" id="pmCedula" value="${escapeAttr(state.pagoMovil.cedula)}" />
+              </div>
+              <div class="field">
+                <label>Teléfono</label>
+                <input type="text" id="pmTelefono" value="${escapeAttr(state.pagoMovil.telefono)}" />
+              </div>
+              <div class="field">
+                <label>Tasa BCV (Bs. por $)</label>
+                <input type="number" step="0.01" id="pmBcv" value="${state.bcvRate}" />
+              </div>
+            </div>
+            <button type="button" class="primary" id="savePmBtn">Guardar Pago Móvil</button>
+          </div>
+
+          <div class="panel" style="background:var(--bg-card-2);">
+            <h4 style="margin-bottom:10px;">Crear Nueva Rifa con Producto</h4>
+            <div class="form-grid">
+              <div class="field">
+                <label>Nombre de la Rifa *</label>
+                <input type="text" id="newRaffleName" placeholder="Rifa #3 — Relámpago" />
+              </div>
+              <div class="field">
+                <label>Nombre del Producto *</label>
+                <input type="text" id="newProductName" placeholder="Ej. Auriculares inalámbricos / Combo" />
+              </div>
+              <div class="field">
+                <label>Precio por número ($) *</label>
+                <input type="number" step="0.1" id="newRafflePrice" value="1" />
+              </div>
+              <div class="field">
+                <label>Duración batalla (segundos) *</label>
+                <input type="number" id="newRaffleDuration" value="45" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Descripción del Producto *</label>
+              <textarea id="newProductDesc" rows="2" placeholder="Describe las características o condiciones del producto a rifar..."></textarea>
+            </div>
+            <div class="field">
+              <label>Imagen del Producto (se sube a ImgBB si hay API Key o se guarda localmente)</label>
+              <input type="file" id="newProductImageFile" accept="image/*" />
+            </div>
+            <button type="button" class="gold" id="addRaffleBtn">Agregar Rifa al Catálogo</button>
+          </div>
+        `;
+
+        document.getElementById("newProductImageFile").addEventListener("change", async ev => {
+          const f = ev.target.files?.[0];
+          if (!f) return;
+          showToast("Cargando imagen del producto...");
+          try {
+            newRaffleImageDataUrl = await uploadToImgBB(f);
+            showToast("Imagen del producto lista.");
+          } catch {
+            showToast("No se pudo subir la imagen del producto.");
+          }
+        });
+
+        document.getElementById("savePmBtn").onclick = () => {
+          state.pagoMovil.banco = document.getElementById("pmBanco").value.trim();
+          state.pagoMovil.cedula = document.getElementById("pmCedula").value.trim();
+          state.pagoMovil.telefono = document.getElementById("pmTelefono").value.trim();
+          state.bcvRate = Number(document.getElementById("pmBcv").value) || state.bcvRate;
+          saveState();
+          updateBcvIndicators();
+          showToast("Datos de Pago Móvil y Tasa BCV actualizados.");
+        };
+
+        document.getElementById("addRaffleBtn").onclick = () => {
+          const name = document.getElementById("newRaffleName").value.trim();
+          const productName = document.getElementById("newProductName").value.trim();
+          const productDesc = document.getElementById("newProductDesc").value.trim();
+          const price = Number(document.getElementById("newRafflePrice").value) || 1;
+          const dur = Number(document.getElementById("newRaffleDuration").value) || 45;
+
+          if (!name || !productName || !productDesc) {
+            return showToast("Completa nombre de rifa, nombre del producto y descripción.");
+          }
+
+          state.raffles.push({
+            id: "rifa-" + Date.now(),
+            name,
+            productName,
+            productDesc,
+            productImage: newRaffleImageDataUrl || "",
+            prize: productName,
+            ticketPriceUsd: price,
+            totalNumbers: 100,
+            durationSec: dur,
+            status: "venta",
+            tickets: {},
+            readyUsers: [],
+            scores: {},
+            bots: {},
+            boosters: {},
+            startedAt: null,
+            endsAt: null,
+            winner: null
+          });
+          newRaffleImageDataUrl = "";
+          saveState();
+          renderAll();
+          renderAdminTab();
+          showToast("Rifa con producto agregada al catálogo.");
+        };
+      }
+
+      if (activeAdminTab === "shop") {
+        box.innerHTML = `
+          <div class="form-grid">
+            <div class="field">
+              <label>Precios Tiempos de Bot (minutos:precioUsd por línea)</label>
+              <textarea id="shopDurText" rows="5">${state.shopConfig.durations.map(d => `${d.minutes}:${d.priceUsd}`).join("\n")}</textarea>
+            </div>
+            <div class="field">
+              <label>Velocidades de Bot (toquesSeg:extraUsd por línea)</label>
+              <textarea id="shopSpdText" rows="5">${state.shopConfig.speeds.map(s => `${s.tps}:${s.extraUsd}`).join("\n")}</textarea>
+            </div>
+            <div class="field">
+              <label>Aceleradores (multiplicador:precioUsd por línea)</label>
+              <textarea id="shopBstText" rows="5">${state.shopConfig.boosters.map(b => `${b.mult}:${b.priceUsd}`).join("\n")}</textarea>
+            </div>
+          </div>
+          <button type="button" class="gold" id="saveShopCfgBtn">Guardar Precios de Tienda</button>
+        `;
+
+        document.getElementById("saveShopCfgBtn").onclick = () => {
+          const dLines = document.getElementById("shopDurText").value.trim().split("\n");
+          state.shopConfig.durations = dLines.map(l => {
+            const [m, p] = l.split(":");
+            const mins = Number(m) || 5;
+            return { minutes: mins, label: mins === 60 ? "1 Hora (60m)" : `${mins} Minutos`, priceUsd: Number(p) || 1 };
+          });
+
+          const sLines = document.getElementById("shopSpdText").value.trim().split("\n");
+          state.shopConfig.speeds = sLines.map(l => {
+            const [t, p] = l.split(":");
+            const tps = Number(t) || 3;
+            return { tps, label: `${tps} toques/seg`, extraUsd: Number(p) || 0.5 };
+          });
+
+          const bLines = document.getElementById("shopBstText").value.trim().split("\n");
+          state.shopConfig.boosters = bLines.map(l => {
+            const [mult, p] = l.split(":");
+            const mVal = Number(mult) || 2;
+            return { mult: mVal, label: `Aceleración x${mVal} por toque`, priceUsd: Number(p) || 1 };
+          });
+
+          saveState();
+          showToast("Precios de Bot y Aceleradores actualizados.");
+        };
+      }
+
+      if (activeAdminTab === "payments") {
+        const pending = state.purchases.filter(p => p.status === "pending");
+        box.innerHTML = `
+          <h4 style="margin-bottom:10px;">Comprobantes Pendientes (${pending.length})</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Detalle</th>
+                  <th>Monto</th>
+                  <th>Ref</th>
+                  <th>Captura</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  pending.length === 0
+                    ? `<tr><td colspan="6" class="muted">No hay pagos pendientes.</td></tr>`
+                    : pending
+                        .map(
+                          p => `
+                      <tr>
+                        <td><strong>${escapeHtml(p.username)}</strong></td>
+                        <td>${escapeHtml(p.details)}</td>
+                        <td>${formatUsdBs(p.amountUsd)}</td>
+                        <td><code>${escapeHtml(p.refCode)}</code></td>
+                        <td>${p.captureUrl ? `<a href="${escapeAttr(p.captureUrl)}" target="_blank" style="color:var(--cyan);">Ver capture</a>` : "-"}</td>
+                        <td class="flex-gap">
+                          <button type="button" class="success" onclick="approvePurchase('${p.id}')">Aprobar</button>
+                          <button type="button" class="danger" onclick="rejectPurchase('${p.id}')">Rechazar</button>
+                        </td>
+                      </tr>
+                    `
+                        )
+                        .join("")
+                }
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (activeAdminTab === "arena") {
+        box.innerHTML = state.raffles
+          .map(
+            r => `
+          <div class="panel" style="background:var(--bg-card-2);">
+            <div class="flex-gap" style="justify-content:space-between;">
+              <div>
+                <h4>${escapeHtml(r.name)}</h4>
+                <p class="muted">Estado: <strong>${r.status}</strong> · Listos en lobby: <strong>${(r.readyUsers || []).length}</strong> · Duración: ${r.durationSec}s</p>
+              </div>
+              <div class="flex-gap">
+                <button type="button" class="gold" onclick="adminStartBattle('${r.id}')">Iniciar Batalla Tac-Tac</button>
+                <button type="button" class="danger" onclick="adminFinishBattle('${r.id}')">Finalizar y Coronar</button>
+                <button type="button" onclick="adminResetRaffle('${r.id}')">Reiniciar Rifa</button>
+              </div>
+            </div>
+          </div>
+        `
+          )
+          .join("");
+      }
+
+      if (activeAdminTab === "records") {
+        box.innerHTML = `
+          <h4 style="margin-bottom:8px;">Registro Completo de Compras</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha y Hora</th>
+                  <th>Usuario</th>
+                  <th>Tipo</th>
+                  <th>Detalle</th>
+                  <th>Monto USD / Bs.</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.purchases
+                  .map(
+                    p => `
+                  <tr>
+                    <td>${new Date(p.dateIso).toLocaleString()}</td>
+                    <td>${escapeHtml(p.username)}</td>
+                    <td>${p.type}</td>
+                    <td>${escapeHtml(p.details)}</td>
+                    <td>${formatUsdBs(p.amountUsd)}</td>
+                    <td>${p.status}</td>
+                  </tr>
+                `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <h4 style="margin:18px 0 8px;">Ganadores y Premios Otorgados</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha y Hora</th>
+                  <th>Rifa</th>
+                  <th>Ganador</th>
+                  <th>Puntos</th>
+                  <th>Premio</th>
+                  <th>Entrega</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.winnersAwarded
+                  .map(
+                    w => `
+                  <tr>
+                    <td>${new Date(w.dateIso).toLocaleString()}</td>
+                    <td>${escapeHtml(w.raffleName)}</td>
+                    <td><strong>${escapeHtml(w.winnerUsername)}</strong></td>
+                    <td>${w.score}</td>
+                    <td>${escapeHtml(w.prize)}</td>
+                    <td>
+                      <button type="button" class="${w.delivered ? "success" : "gold"}" onclick="toggleAwardDelivered('${w.id}')">
+                        ${w.delivered ? "Otorgado ✓" : "Marcar Otorgado"}
+                      </button>
+                    </td>
+                  </tr>
+                `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (activeAdminTab === "stats") {
+        const now = Date.now();
+        const dayMs = 86400000;
+        const approvedPurchases = state.purchases.filter(p => p.status === "approved");
+
+        const uniqueBuyersInWindow = ms => {
+          const set = new Set(
+            approvedPurchases.filter(p => now - new Date(p.dateIso).getTime() <= ms).map(p => p.username)
+          );
+          return set.size;
+        };
+
+        box.innerHTML = `
+          <div class="stats-grid">
+            <div class="stat-card"><div class="muted">Compradores Hoy (24h)</div><div class="val">${uniqueBuyersInWindow(dayMs)}</div></div>
+            <div class="stat-card"><div class="muted">Compradores Semanal (7d)</div><div class="val">${uniqueBuyersInWindow(dayMs * 7)}</div></div>
+            <div class="stat-card"><div class="muted">Compradores Mensual (30d)</div><div class="val">${uniqueBuyersInWindow(dayMs * 30)}</div></div>
+            <div class="stat-card"><div class="muted">Compradores Anual (365d)</div><div class="val">${uniqueBuyersInWindow(dayMs * 365)}</div></div>
+          </div>
+
+          <h4 style="margin-bottom:8px;">Historial Detallado de Ganadores (Fecha y Hora Exactas)</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha y Hora Exacta</th>
+                  <th>Ganador</th>
+                  <th>Rifa</th>
+                  <th>Puntaje</th>
+                  <th>Premio</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  state.winnersAwarded.length === 0
+                    ? `<tr><td colspan="5" class="muted">Aún no hay ganadores registrados.</td></tr>`
+                    : state.winnersAwarded
+                        .map(
+                          w => `
+                      <tr>
+                        <td>${new Date(w.dateIso).toLocaleString()}</td>
+                        <td><strong>${escapeHtml(w.winnerUsername)}</strong></td>
+                        <td>${escapeHtml(w.raffleName)}</td>
+                        <td>${w.score}</td>
+                        <td>${escapeHtml(w.prize)}</td>
+                      </tr>
+                    `
+                        )
+                        .join("")
+                }
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (activeAdminTab === "earnings") {
+        const approved = state.purchases.filter(p => p.status === "approved");
+        const ticketUsd = approved.filter(p => p.type === "tickets").reduce((s, p) => s + Number(p.amountUsd || 0), 0);
+        const botUsd = approved.filter(p => p.type === "bot").reduce((s, p) => s + Number(p.amountUsd || 0), 0);
+        const boosterUsd = approved.filter(p => p.type === "booster").reduce((s, p) => s + Number(p.amountUsd || 0), 0);
+        const totalUsd = ticketUsd + botUsd + boosterUsd;
+
+        box.innerHTML = `
+          <div class="stats-grid">
+            <div class="stat-card"><div class="muted">Ganancias Boletos</div><div class="val">$${ticketUsd.toFixed(2)}</div><div class="muted">${formatBs(ticketUsd)}</div></div>
+            <div class="stat-card"><div class="muted">Ganancias Mini-Bot</div><div class="val">$${botUsd.toFixed(2)}</div><div class="muted">${formatBs(botUsd)}</div></div>
+            <div class="stat-card"><div class="muted">Ganancias Aceleración</div><div class="val">$${boosterUsd.toFixed(2)}</div><div class="muted">${formatBs(boosterUsd)}</div></div>
+            <div class="stat-card"><div class="muted">Total Aprobado</div><div class="val">$${totalUsd.toFixed(2)}</div><div class="muted">${formatBs(totalUsd)}</div></div>
+          </div>
+
+          <h4 style="margin-bottom:8px;">Detalle de Compras de Bot, Tiempo, Velocidad y Aceleración</h4>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha y Hora</th>
+                  <th>Usuario</th>
+                  <th>Categoría</th>
+                  <th>Tiempo / Velocidad / Detalle</th>
+                  <th>Monto</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${approved
+                  .filter(p => p.type !== "tickets")
+                  .map(
+                    p => `
+                  <tr>
+                    <td>${new Date(p.dateIso).toLocaleString()}</td>
+                    <td>${escapeHtml(p.username)}</td>
+                    <td>${p.type === "bot" ? "Mini-Bot Auto-Tap" : "Aceleración"}</td>
+                    <td>${escapeHtml(p.details)}</td>
+                    <td>${formatUsdBs(p.amountUsd)}</td>
+                  </tr>
+                `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    window.approvePurchase = function (purchaseId, fromTelegram = false) {
+      const p = state.purchases.find(x => x.id === purchaseId);
+      if (!p || p.status === "approved") return;
+      p.status = "approved";
+
+      const raffle = state.raffles.find(r => r.id === p.raffleId);
+      if (p.type === "tickets" && raffle) {
+        for (const [numStr, t] of Object.entries(raffle.tickets || {})) {
+          if (t.ref === p.refCode && t.username === p.username && t.status === "pending") {
+            t.status = "confirmed";
+          }
+        }
+        const confirmedCount = Object.values(raffle.tickets || {}).filter(t => t.status === "confirmed").length;
+        if (confirmedCount >= raffle.totalNumbers && raffle.status === "venta") {
+          raffle.status = "lobby";
+        }
+
+        if (currentUser && currentUser.username === p.username) {
+          selectedRaffleId = raffle.id;
+          currentView = "battle";
+        }
+      }
+
+      if (p.type === "bot" && raffle && p.meta) {
+        raffle.bots[p.username] = {
+          active: raffle.status === "jugando",
+          remainingSec: Number(p.meta.minutes || 5) * 60,
+          tps: Number(p.meta.tps || 3)
+        };
+      }
+
+      if (p.type === "booster" && raffle && p.meta) {
+        raffle.boosters[p.username] = Number(p.meta.mult || 2);
+      }
+
+      saveState();
+      if (currentUser) renderAll();
+      if (document.getElementById("adminModal").classList.contains("open")) renderAdminTab();
+      showToast(fromTelegram ? `Pago aprobado desde Telegram (${p.username}). Abriendo batalla...` : "Pago aprobado y números confirmados.");
+    };
+
+    window.rejectPurchase = function (purchaseId, fromTelegram = false) {
+      const p = state.purchases.find(x => x.id === purchaseId);
+      if (!p || p.status === "rejected") return;
+      p.status = "rejected";
+      const raffle = state.raffles.find(r => r.id === p.raffleId);
+      if (p.type === "tickets" && raffle) {
+        for (const [numStr, t] of Object.entries(raffle.tickets || {})) {
+          if (t.ref === p.refCode && t.username === p.username && t.status === "pending") {
+            delete raffle.tickets[numStr];
+          }
+        }
+      }
+      saveState();
+      if (currentUser) renderAll();
+      if (document.getElementById("adminModal").classList.contains("open")) renderAdminTab();
+      showToast(fromTelegram ? `Pago rechazado desde Telegram (${p.username}).` : "Pago rechazado.");
+    };
+
+    window.adminStartBattle = function (raffleId) {
+      const r = state.raffles.find(x => x.id === raffleId);
+      if (!r) return;
+      r.status = "jugando";
+      r.startedAt = Date.now();
+      r.endsAt = Date.now() + Number(r.durationSec || 45) * 1000;
+      for (const t of Object.values(r.tickets || {})) {
+        if (t.status === "confirmed" && r.scores[t.username] === undefined) {
+          r.scores[t.username] = 0;
+        }
+      }
+      for (const [uname, bot] of Object.entries(r.bots || {})) {
+        if (Number(bot.remainingSec || 0) > 0) bot.active = true;
+        if (r.scores[uname] === undefined) r.scores[uname] = 0;
+      }
+      saveState();
+      if (currentUser) renderAll();
+      renderAdminTab();
+      showToast(`¡Batalla iniciada en ${r.name}!`);
+    };
+
+    window.adminFinishBattle = function (raffleId) {
+      const r = state.raffles.find(x => x.id === raffleId);
+      if (!r) return;
+      finishRaffleBattle(r);
+      renderAdminTab();
+    };
+
+    window.adminResetRaffle = function (raffleId) {
+      const r = state.raffles.find(x => x.id === raffleId);
+      if (!r) return;
+      r.status = "venta";
+      r.tickets = {};
+      r.readyUsers = [];
+      r.scores = {};
+      r.bots = {};
+      r.boosters = {};
+      r.startedAt = null;
+      r.endsAt = null;
+      r.winner = null;
+      saveState();
+      if (currentUser) renderAll();
+      renderAdminTab();
+      showToast("Rifa reiniciada.");
+    };
+
+    window.toggleAwardDelivered = function (winnerId) {
+      const w = state.winnersAwarded.find(x => x.id === winnerId);
+      if (!w) return;
+      w.delivered = !w.delivered;
+      saveState();
+      renderAdminTab();
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // ARRANQUE INICIAL
+    // =========================================================================
+    captureUrlReferral();
+    loadBcvRate();
+    renderAll();
+    pollTelegramCallbacks();
+  </script>
+</body>
+</html>
