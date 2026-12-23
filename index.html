@@ -1333,6 +1333,21 @@
       return `$${u.toFixed(2)} (${formatBs(u)})`;
     }
 
+    function formatDateTimeEs(isoStr) {
+      try {
+        return new Date(isoStr || Date.now()).toLocaleString("es-VE", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+      } catch {
+        return new Date().toLocaleString();
+      }
+    }
+
     function showToast(msg) {
       const box = document.getElementById("toastBox");
       box.textContent = msg;
@@ -1520,7 +1535,7 @@
     });
 
     // =========================================================================
-    // IMGBB (SOLO PARA IMÁGENES DE RIFAS) & TELEGRAM API (SOLO TEXTO + BOTONES)
+    // IMGBB (SOLO PARA IMÁGENES DE RIFAS) & TELEGRAM API (FOTO URL + TEXTO)
     // =========================================================================
     function fileToDataUrl(file) {
       return new Promise((resolve, reject) => {
@@ -1650,8 +1665,47 @@
       }
     }
 
-    async function sendTelegramReferenceNotice(text, purchaseId = "") {
+    async function sendTelegramPhoto(photoUrl, caption, replyMarkup = null) {
+      const token = (state.credentials.telegramBotToken || "").trim();
+      const chatId = (state.credentials.telegramChatId || "").trim();
+      const cleanUrl = String(photoUrl || "").trim();
+      if (!token || !chatId || !/^https?:\/\//i.test(cleanUrl)) {
+        return false;
+      }
+      try {
+        const body = {
+          chat_id: chatId,
+          photo: cleanUrl,
+          caption: String(caption || "").slice(0, 1024)
+        };
+        if (replyMarkup) body.reply_markup = replyMarkup;
+        const res = await fetchWithTimeout(
+          `https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          },
+          15000
+        );
+        const data = await res.json();
+        if (!data.ok) {
+          lastTelegramError = data.description || `HTTP ${res.status}`;
+          return false;
+        }
+        lastTelegramError = "";
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function sendTelegramReferenceNotice(text, purchaseId = "", photoUrl = "") {
       const replyMarkup = purchaseId ? buildApproveRejectMarkup(purchaseId) : null;
+      if (photoUrl && /^https?:\/\//i.test(String(photoUrl).trim())) {
+        const photoSent = await sendTelegramPhoto(photoUrl, text, replyMarkup);
+        if (photoSent) return true;
+      }
       return sendTelegramMessage(text, replyMarkup);
     }
 
@@ -1924,7 +1978,7 @@
     }
 
     // =========================================================================
-    // COMPRA DE BOLETOS + TELEGRAM (SOLO NÚMERO DE REFERENCIA + BOTONES)
+    // COMPRA DE BOLETOS + TELEGRAM (REFERENCIA + TIPO + RIFA + IMAGEN + USER + FECHA)
     // =========================================================================
     function openBuyTicketsModal(raffle) {
       const nums = Array.from(selectedNumbers).map(n => Number(n)).sort((a, b) => a - b);
@@ -1960,6 +2014,7 @@
 
       try {
         const nowIso = new Date().toISOString();
+        const fechaHora = formatDateTimeEs(nowIso);
         const purchaseId = "PUR-" + Date.now();
         for (const n of numsKeys) {
           raffle.tickets[Number(n)] = {
@@ -1978,6 +2033,7 @@
           type: "tickets",
           raffleId: raffle.id,
           username: currentUser.username,
+          fullName: currentUser.fullName || currentUser.username,
           phone: currentUser.phone,
           referrer: currentUser.referredBy || "",
           amountUsd: totalUsd,
@@ -1994,17 +2050,28 @@
         document.getElementById("ticketPaymentForm").reset();
         renderAll();
 
+        const hasHttpImg = /^https?:\/\//i.test(String(raffle.productImage || "").trim());
+        const imgLine = hasHttpImg
+          ? `• Imagen de la rifa: ${raffle.productImage}\n`
+          : `• Imagen de la rifa: ${raffle.productImage ? "Imagen local (no pública)" : "Sin imagen"}\n`;
+
         const msg =
           `🎟️ NUEVA COMPRA DE BOLETOS\n` +
+          `• Tipo de rifa: Boletos (1-${raffle.totalNumbers}) + Batalla Tac-Tac\n` +
           `• Rifa: ${raffle.name}\n` +
-          `• Usuario: ${currentUser.username} (${currentUser.phone})\n` +
+          `• Producto: ${raffle.productName || raffle.prize || "-"}\n` +
+          `• Comprador: ${currentUser.fullName || currentUser.username} (@${currentUser.username})\n` +
+          `• Teléfono: ${currentUser.phone || "-"}\n` +
           `• Números: ${numsDisplay.join(", ")}\n` +
           `• Monto: ${formatUsdBs(totalUsd)}\n` +
-          `• Referencia: ${refCode}`;
-        const ok = await sendTelegramReferenceNotice(msg, purchaseId);
+          `• Referencia: ${refCode}\n` +
+          `• Fecha y hora: ${fechaHora}\n` +
+          imgLine;
+
+        const ok = await sendTelegramReferenceNotice(msg, purchaseId, raffle.productImage || "");
         showToast(
           ok
-            ? "Referencia enviada a Telegram con botones de aprobación/rechazo."
+            ? "Referencia enviada a Telegram con datos completos y botones de aprobación/rechazo."
             : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
         );
       } finally {
@@ -2288,13 +2355,16 @@
 
       try {
         const nowIso = new Date().toISOString();
+        const fechaHora = formatDateTimeEs(nowIso);
         const purchaseId = "ADD-" + Date.now();
+        const raffle = state.raffles.find(r => r.id === pendingAddonOrder.raffleId);
         const purchaseObj = {
           id: purchaseId,
           dateIso: nowIso,
           type: pendingAddonOrder.type,
           raffleId: pendingAddonOrder.raffleId,
           username: currentUser.username,
+          fullName: currentUser.fullName || currentUser.username,
           phone: currentUser.phone,
           referrer: currentUser.referredBy || "",
           amountUsd: pendingAddonOrder.amountUsd,
@@ -2312,13 +2382,18 @@
         document.getElementById("addonPaymentForm").reset();
         pendingAddonOrder = null;
 
+        const tipoLabel = purchaseObj.type === "bot" ? "Mini-Bot Auto-Tap" : "Aceleración por toque";
         const msg =
           `⚡ COMPRA DE BOT / ACELERADOR\n` +
-          `• Usuario: ${currentUser.username}\n` +
+          `• Tipo de rifa: ${tipoLabel}\n` +
+          `• Rifa: ${raffle ? raffle.name : purchaseObj.raffleId}\n` +
+          `• Comprador: ${currentUser.fullName || currentUser.username} (@${currentUser.username})\n` +
           `• Paquete: ${purchaseObj.details}\n` +
           `• Monto: ${formatUsdBs(purchaseObj.amountUsd)}\n` +
-          `• Referencia: ${refCode}`;
-        const ok = await sendTelegramReferenceNotice(msg, purchaseId);
+          `• Referencia: ${refCode}\n` +
+          `• Fecha y hora: ${fechaHora}`;
+
+        const ok = await sendTelegramReferenceNotice(msg, purchaseId, raffle?.productImage || "");
         showToast(
           ok
             ? "Referencia enviada a Telegram con botones de aprobación/rechazo."
@@ -2407,7 +2482,7 @@
     });
 
     // =========================================================================
-    // MODO PRUEBA INTERMITENTE (SOLO REFERENCIA + BOTONES TELEGRAM)
+    // MODO PRUEBA INTERMITENTE (REFERENCIA + DATOS + BOTONES TELEGRAM)
     // =========================================================================
     function appendSimLog(msg) {
       const stamp = new Date().toLocaleTimeString();
@@ -2515,6 +2590,7 @@
       }
 
       const nowIso = new Date().toISOString();
+      const fechaHora = formatDateTimeEs(nowIso);
       const purchaseId = `TEST-${item.kind.toUpperCase()}-${Date.now()}-${item.number}`;
 
       if (item.kind === "tickets") {
@@ -2533,6 +2609,7 @@
         type: item.kind,
         raffleId: raffle.id,
         username: item.user.username,
+        fullName: item.user.fullName,
         phone: item.user.phone,
         referrer: "",
         amountUsd: item.amountUsd,
@@ -2549,15 +2626,19 @@
       saveState();
       if (currentUser) renderAll();
 
+      const tipoLabel = item.kind === "tickets" ? "Boletos" : (item.kind === "bot" ? "Mini-Bot" : "Aceleración");
       const msg =
-        `🧪 MODO PRUEBA — ${raffle.name}\n` +
+        `🧪 MODO PRUEBA\n` +
+        `• Tipo de rifa: ${tipoLabel}\n` +
+        `• Rifa: ${raffle.name}\n` +
         `• Orden: ${purchaseId}\n` +
-        `• Usuario: ${item.user.username} (${item.user.phone})\n` +
+        `• Comprador: ${item.user.fullName} (@${item.user.username})\n` +
         `• Detalle: ${item.details}\n` +
         `• Monto: ${formatUsdBs(item.amountUsd)}\n` +
-        `• Referencia: ${item.refCode}`;
+        `• Referencia: ${item.refCode}\n` +
+        `• Fecha y hora: ${fechaHora}`;
 
-      const sent = await sendTelegramReferenceNotice(msg, purchaseId);
+      const sent = await sendTelegramReferenceNotice(msg, purchaseId, raffle.productImage || "");
       appendSimLog(
         `${sent ? "Enviado" : `Error TG (${lastTelegramError || "sin TG"})`} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
       );
@@ -3320,7 +3401,7 @@
           <div class="panel" style="background:var(--bg-card-2);">
             <h4 style="color:var(--cyan); margin-bottom:8px;">Modo Prueba Intermitente (Rifa + Referencia + Telegram)</h4>
             <p class="muted" style="margin-bottom:12px;">
-              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden se envía como mensaje de texto a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong>.
+              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden se envía a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong>.
             </p>
             ${lastTelegramError ? `<div class="bot-warning-box">⚠️ Último error de Telegram: <strong>${escapeHtml(lastTelegramError)}</strong></div>` : ""}
             <div class="form-grid">
@@ -3413,7 +3494,7 @@
       if (!state.pagoMovilAccounts.some(pm => pm.active) && state.pagoMovilAccounts[0]) {
         state.pagoMovilAccounts[0].active = true;
       }
-      const primary = state.pagoMovilAccounts.find(x => pm.active) || state.pagoMovilAccounts[0];
+      const primary = state.pagoMovilAccounts.find(x => x.active) || state.pagoMovilAccounts[0];
       state.pagoMovil = {
         banco: primary.banco,
         cedula: primary.cedula,
