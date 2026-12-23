@@ -295,6 +295,16 @@
       background: var(--bg-input);
     }
 
+    .img-preview-box {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--cyan);
+      background: var(--bg-input);
+      margin-top: 6px;
+    }
+
     .status-badge {
       display: inline-block;
       padding: 4px 10px;
@@ -1141,8 +1151,9 @@
     let editingRaffleId = null;
     let editRaffleImageDataUrl = "";
     let lastTelegramError = "";
+    let lastImgbbError = "";
 
-    // Estado del simulador de pruebas intermitentes (no toca el resto del flujo)
+    // Estado del simulador de pruebas intermitentes
     const testSimState = {
       running: false,
       timerId: null,
@@ -1175,7 +1186,11 @@
     }
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast("Aviso: espacio local lleno. Usa una API Key de ImgBB para imágenes livianas.");
+      }
       syncCloudIfConfigured();
     }
 
@@ -1323,7 +1338,7 @@
       box.textContent = msg;
       box.classList.add("show");
       clearTimeout(box._t);
-      box._t = setTimeout(() => box.classList.remove("show"), 4200);
+      box._t = setTimeout(() => box.classList.remove("show"), 4500);
     }
 
     function openModal(id) {
@@ -1505,8 +1520,17 @@
     });
 
     // =========================================================================
-    // IMGBB & TELEGRAM API (CON BOTONES INLINE APROBAR / RECHAZAR Y RESPaldo)
+    // IMGBB & TELEGRAM API (CON RESPALDO LOCAL AUTOMÁTICO Y COMPROBANTE CANVAS)
     // =========================================================================
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
+        reader.readAsDataURL(file);
+      });
+    }
+
     function dataUrlToBlob(dataUrl) {
       const parts = String(dataUrl || "").split(",");
       if (parts.length < 2) return null;
@@ -1520,25 +1544,76 @@
     }
 
     async function uploadToImgBB(file) {
+      if (!file) return "";
       const apiKey = (state.credentials.imgbbApiKey || "").trim();
+      const localFallback = await fileToDataUrl(file);
+
       if (!apiKey) {
-        return new Promise(resolve => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.readAsDataURL(file);
+        lastImgbbError = "Sin API Key de ImgBB (usando imagen local).";
+        return localFallback;
+      }
+
+      try {
+        const formData = new FormData();
+        formData.append("image", file);
+        const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          body: formData
         });
+        const data = await res.json();
+        const url = data?.data?.display_url || data?.data?.url || "";
+        if (data?.success && url) {
+          lastImgbbError = "";
+          return url;
+        }
+        lastImgbbError = data?.error?.message || `HTTP ${res.status} en ImgBB`;
+        return localFallback;
+      } catch (err) {
+        lastImgbbError = err?.message || "Error de red con ImgBB";
+        return localFallback;
       }
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
-        method: "POST",
-        body: formData
-      });
-      const data = await res.json();
-      if (!data.success || !data.data?.url) {
-        throw new Error("Error subiendo captura a ImgBB");
-      }
-      return data.data.url;
+    }
+
+    function generateMockReceiptDataUrl({ purchaseId, raffleName, username, phone, refCode, details, amountUsd }) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 720;
+      canvas.height = 460;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 720, 460);
+      grad.addColorStop(0, "#0b1222");
+      grad.addColorStop(1, "#13213d");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 720, 460);
+
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(18, 18, 684, 424);
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 28px Segoe UI, sans-serif";
+      ctx.fillText("COMPROBANTE PAGO MÓVIL (MODO PRUEBA)", 48, 72);
+
+      ctx.fillStyle = "#00e5ff";
+      ctx.font = "bold 20px Segoe UI, sans-serif";
+      ctx.fillText(`Rifa: ${raffleName}`, 48, 118);
+
+      ctx.fillStyle = "#f3f6fc";
+      ctx.font = "20px Segoe UI, sans-serif";
+      ctx.fillText(`Orden: ${purchaseId}`, 48, 165);
+      ctx.fillText(`Usuario: ${username}  |  Tel: ${phone}`, 48, 205);
+      ctx.fillText(`Detalle: ${details}`, 48, 245);
+      ctx.fillText(`Referencia: ${refCode}`, 48, 285);
+
+      ctx.fillStyle = "#10b981";
+      ctx.font = "bold 28px Segoe UI, sans-serif";
+      ctx.fillText(`Monto: $${Number(amountUsd || 0).toFixed(2)}  (${formatBs(amountUsd)})`, 48, 345);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "16px Segoe UI, sans-serif";
+      ctx.fillText(`Generado: ${new Date().toLocaleString()} · TAC-TAC ARENA`, 48, 405);
+
+      return canvas.toDataURL("image/png");
     }
 
     function buildApproveRejectMarkup(purchaseId) {
@@ -1592,13 +1667,13 @@
       const replyMarkup = purchaseId ? buildApproveRejectMarkup(purchaseId) : null;
       const safeCaption = String(caption || "").slice(0, 1024);
 
-      // 1) Si tenemos File o dataURL, intentar multipart/form-data directo a sendPhoto
+      // 1) Si tenemos File o dataURL, enviar multipart/form-data directo a sendPhoto
       const blob = fileObj || (photoUrl && photoUrl.startsWith("data:") ? dataUrlToBlob(photoUrl) : null);
       if (blob) {
         try {
           const fd = new FormData();
           fd.append("chat_id", chatId);
-          fd.append("photo", blob, "comprobante.jpg");
+          fd.append("photo", blob, "comprobante.png");
           fd.append("caption", safeCaption);
           if (replyMarkup) fd.append("reply_markup", JSON.stringify(replyMarkup));
 
@@ -1615,11 +1690,10 @@
         } catch (err) {
           lastTelegramError = err?.message || "Error subiendo foto a Telegram";
         }
-        // Respaldo: enviar mensaje con botones para aprobar/rechazar aunque no suba la foto
         return sendTelegramMessage(`${safeCaption}\n(Captura guardada localmente en el panel admin)`, replyMarkup);
       }
 
-      // 2) Si es URL pública, intentar sendPhoto sin parse_mode (evita fallos por guiones bajos)
+      // 2) Si es URL pública, intentar sendPhoto sin parse_mode
       if (photoUrl && /^https?:\/\//i.test(photoUrl)) {
         try {
           const body = { chat_id: chatId, photo: photoUrl, caption: safeCaption };
@@ -1936,12 +2010,7 @@
       if (!file) return showToast("Adjunta la captura de pantalla.");
 
       showToast("Subiendo comprobante...");
-      let captureUrl = "";
-      try {
-        captureUrl = await uploadToImgBB(file);
-      } catch {
-        captureUrl = "";
-      }
+      const captureUrl = await uploadToImgBB(file);
 
       const nowIso = new Date().toISOString();
       const purchaseId = "PUR-" + Date.now();
@@ -2258,12 +2327,7 @@
       if (!file) return showToast("Adjunta la captura del pago.");
 
       showToast("Subiendo captura...");
-      let captureUrl = "";
-      try {
-        captureUrl = await uploadToImgBB(file);
-      } catch {
-        captureUrl = "";
-      }
+      const captureUrl = await uploadToImgBB(file);
 
       const nowIso = new Date().toISOString();
       const purchaseId = "ADD-" + Date.now();
@@ -2376,7 +2440,7 @@
     });
 
     // =========================================================================
-    // MODO PRUEBA INTERMITENTE (SIMULA USUARIOS, BOLETOS, BOT Y ACELERACIÓN)
+    // MODO PRUEBA INTERMITENTE (ENVÍA CAPTURA REAL EN CANVAS + BOTONES TELEGRAM)
     // =========================================================================
     function appendSimLog(msg) {
       const stamp = new Date().toLocaleTimeString();
@@ -2485,16 +2549,22 @@
 
       const nowIso = new Date().toISOString();
       const purchaseId = `TEST-${item.kind.toUpperCase()}-${Date.now()}-${item.number}`;
-      const captureUrl = raffle.productImage && /^https?:\/\//i.test(raffle.productImage)
-        ? raffle.productImage
-        : "";
+      const receiptDataUrl = generateMockReceiptDataUrl({
+        purchaseId,
+        raffleName: raffle.name,
+        username: item.user.username,
+        phone: item.user.phone,
+        refCode: item.refCode,
+        details: item.details,
+        amountUsd: item.amountUsd
+      });
 
       if (item.kind === "tickets") {
         raffle.tickets[item.number] = {
           username: item.user.username,
           status: "pending",
           ref: item.refCode,
-          captureUrl,
+          captureUrl: receiptDataUrl,
           createdAt: nowIso
         };
       }
@@ -2510,7 +2580,7 @@
         amountUsd: item.amountUsd,
         amountBs: Number((item.amountUsd * state.bcvRate).toFixed(2)),
         refCode: item.refCode,
-        captureUrl,
+        captureUrl: receiptDataUrl,
         details: item.details,
         meta: item.meta || undefined,
         status: "pending",
@@ -2529,9 +2599,9 @@
         `• Monto: ${formatUsdBs(item.amountUsd)}\n` +
         `• Referencia: ${item.refCode}`;
 
-      const sent = await sendTelegramPhoto(captureUrl, caption, purchaseId);
+      const sent = await sendTelegramPhoto(receiptDataUrl, caption, purchaseId);
       appendSimLog(
-        `${sent ? "Enviado" : `Error TG (${lastTelegramError || "sin TG"})`} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
+        `${sent ? "Enviado con foto" : `Error TG (${lastTelegramError || "sin TG"})`} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
       );
 
       if (activeAdminTab === "simtest" || activeAdminTab === "payments") {
@@ -2592,6 +2662,7 @@
             Ingresa aquí tus credenciales sin dejar claves quemadas en el código fuente.
           </p>
           ${lastTelegramError ? `<div class="bot-warning-box">⚠️ Último error de Telegram: <strong>${escapeHtml(lastTelegramError)}</strong></div>` : ""}
+          ${lastImgbbError ? `<div class="bot-warning-box">⚠️ Último aviso de ImgBB: <strong>${escapeHtml(lastImgbbError)}</strong></div>` : ""}
           <div class="form-grid">
             <div class="field">
               <label>Telegram Bot Token</label>
@@ -2749,13 +2820,14 @@
                 <textarea id="editProductDesc" rows="2">${escapeHtml(editingRaffle.productDesc || "")}</textarea>
               </div>
               <div class="field">
-                <label>Cambiar Imagen del Producto (opcional; deja vacío para conservar la actual)</label>
+                <label>Cambiar Imagen del Producto (ImgBB con respaldo local automático)</label>
                 <input type="file" id="editProductImageFile" accept="image/*" />
+                <img id="editProductImgPreview" class="img-preview-box" src="${escapeAttr(editRaffleImageDataUrl || editingRaffle.productImage || "")}" style="${editRaffleImageDataUrl || editingRaffle.productImage ? "display:block;" : "display:none;"}" alt="Vista previa" />
               </div>
               <div class="flex-gap">
                 <button type="button" class="gold" id="saveEditedRaffleBtn">Guardar Cambios de la Rifa</button>
                 ${
-                  editingRaffle.productImage
+                  editingRaffle.productImage || editRaffleImageDataUrl
                     ? `<button type="button" class="danger" id="clearEditRaffleImgBtn">Quitar Imagen</button>`
                     : ""
                 }
@@ -2819,8 +2891,9 @@
               <textarea id="newProductDesc" rows="2" placeholder="Describe las características o condiciones del producto a rifar..."></textarea>
             </div>
             <div class="field">
-              <label>Imagen del Producto (se sube a ImgBB si hay API Key o se guarda localmente)</label>
+              <label>Imagen del Producto (ImgBB con respaldo local automático)</label>
               <input type="file" id="newProductImageFile" accept="image/*" />
+              <img id="newProductImgPreview" class="img-preview-box" src="" style="display:none;" alt="Vista previa" />
             </div>
             <button type="button" class="gold" id="addRaffleBtn">Agregar Rifa al Catálogo</button>
           </div>
@@ -2882,13 +2955,18 @@
           document.getElementById("editProductImageFile").addEventListener("change", async ev => {
             const f = ev.target.files?.[0];
             if (!f) return;
-            showToast("Subiendo nueva imagen de la rifa...");
-            try {
-              editRaffleImageDataUrl = await uploadToImgBB(f);
-              showToast("Nueva imagen lista para guardar.");
-            } catch {
-              showToast("No se pudo subir la nueva imagen.");
+            showToast("Cargando nueva imagen de la rifa...");
+            editRaffleImageDataUrl = await uploadToImgBB(f);
+            const prev = document.getElementById("editProductImgPreview");
+            if (prev && editRaffleImageDataUrl) {
+              prev.src = editRaffleImageDataUrl;
+              prev.style.display = "block";
             }
+            showToast(
+              lastImgbbError
+                ? `Imagen lista (respaldo local): ${lastImgbbError}`
+                : "Nueva imagen subida a ImgBB y lista para guardar."
+            );
           });
 
           const clearImgBtn = document.getElementById("clearEditRaffleImgBtn");
@@ -2940,12 +3018,17 @@
           const f = ev.target.files?.[0];
           if (!f) return;
           showToast("Cargando imagen del producto...");
-          try {
-            newRaffleImageDataUrl = await uploadToImgBB(f);
-            showToast("Imagen del producto lista.");
-          } catch {
-            showToast("No se pudo subir la imagen del producto.");
+          newRaffleImageDataUrl = await uploadToImgBB(f);
+          const prev = document.getElementById("newProductImgPreview");
+          if (prev && newRaffleImageDataUrl) {
+            prev.src = newRaffleImageDataUrl;
+            prev.style.display = "block";
           }
+          showToast(
+            lastImgbbError
+              ? `Imagen lista (respaldo local): ${lastImgbbError}`
+              : "Imagen del producto subida a ImgBB."
+          );
         });
 
         document.getElementById("addRaffleBtn").onclick = () => {
@@ -3279,9 +3362,9 @@
         const pendingTestCount = state.purchases.filter(p => p.isTest && p.status === "pending").length;
         box.innerHTML = `
           <div class="panel" style="background:var(--bg-card-2);">
-            <h4 style="color:var(--cyan); margin-bottom:8px;">Modo Prueba Intermitente (Rifa + Telegram Aprobar/Rechazar)</h4>
+            <h4 style="color:var(--cyan); margin-bottom:8px;">Modo Prueba Intermitente (Rifa + Foto Comprobante + Telegram)</h4>
             <p class="muted" style="margin-bottom:12px;">
-              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden se envía a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong> para que el polling existente la aplique en la rifa.
+              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden genera una captura de comprobante en Canvas y se envía como foto a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong>.
             </p>
             ${lastTelegramError ? `<div class="bot-warning-box">⚠️ Último error de Telegram: <strong>${escapeHtml(lastTelegramError)}</strong></div>` : ""}
             <div class="form-grid">
