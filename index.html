@@ -899,11 +899,7 @@
           <label>Número de referencia bancaria *</label>
           <input type="text" id="ticketRefInput" required placeholder="Ej. 00984512" />
         </div>
-        <div class="field">
-          <label>Captura de pantalla del pago (ImgBB -> Telegram con botones Aprobar / Rechazar) *</label>
-          <input type="file" id="ticketCaptureFile" accept="image/*" required />
-        </div>
-        <button type="submit" id="ticketSubmitBtn" class="primary" style="width:100%;">Enviar Referencia y Capture</button>
+        <button type="submit" id="ticketSubmitBtn" class="primary" style="width:100%;">Enviar Referencia a Telegram</button>
       </form>
     </div>
   </div>
@@ -975,17 +971,11 @@
           <strong style="color:var(--gold);">Datos de Pago Móvil</strong>
           <div id="addonPagoMovilInfo" class="muted" style="margin-top:6px; line-height:1.55;"></div>
         </div>
-        <div class="form-grid">
-          <div class="field">
-            <label>Número de referencia bancaria *</label>
-            <input type="text" id="addonRefInput" required placeholder="Ej. 44120988" />
-          </div>
-          <div class="field">
-            <label>Capture de pago (ImgBB -> Telegram con botones Aprobar / Rechazar) *</label>
-            <input type="file" id="addonCaptureFile" accept="image/*" required />
-          </div>
+        <div class="field">
+          <label>Número de referencia bancaria *</label>
+          <input type="text" id="addonRefInput" required placeholder="Ej. 44120988" />
         </div>
-        <button type="submit" id="addonSubmitBtn" class="success" style="width:100%;">Enviar Comprobante de Bot / Aceleración</button>
+        <button type="submit" id="addonSubmitBtn" class="success" style="width:100%;">Enviar Referencia de Bot / Aceleración</button>
       </form>
     </div>
   </div>
@@ -1223,7 +1213,7 @@
         const t = setTimeout(() => controller.abort(), 8000);
         const lightweightPurchases = (state.purchases || []).slice(0, 60).map(p => ({
           ...p,
-          captureUrl: p.captureUrl && p.captureUrl.startsWith("data:") ? "" : p.captureUrl
+          captureUrl: ""
         }));
         const payload = { ...state, purchases: lightweightPurchases };
         await fetch(`${dbUrl}/tactac_arena_state.json`, {
@@ -1530,7 +1520,7 @@
     });
 
     // =========================================================================
-    // IMGBB & TELEGRAM API (CON COMPRESIÓN, TIMEOUT Y RESPALDO)
+    // IMGBB (SOLO PARA IMÁGENES DE RIFAS) & TELEGRAM API (SOLO TEXTO + BOTONES)
     // =========================================================================
     function fileToDataUrl(file) {
       return new Promise((resolve, reject) => {
@@ -1541,7 +1531,7 @@
       });
     }
 
-    async function compressImageFileToBlob(file, maxDim = 1100, quality = 0.8) {
+    async function compressImageFileToBlob(file, maxDim = 1024, quality = 0.78) {
       if (!file) return null;
       try {
         const dataUrl = await fileToDataUrl(file);
@@ -1573,18 +1563,6 @@
       }
     }
 
-    function dataUrlToBlob(dataUrl) {
-      const parts = String(dataUrl || "").split(",");
-      if (parts.length < 2) return null;
-      const mimeMatch = parts[0].match(/data:([^;]+);base64/);
-      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
-      const binary = atob(parts[1]);
-      const len = binary.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
-      return new Blob([bytes], { type: mime });
-    }
-
     async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -1608,7 +1586,7 @@
 
       try {
         const formData = new FormData();
-        formData.append("image", compressedBlob || file, "comprobante.jpg");
+        formData.append("image", compressedBlob || file, "producto.jpg");
         const res = await fetchWithTimeout(
           `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
           { method: "POST", body: formData },
@@ -1626,48 +1604,6 @@
         lastImgbbError = err?.name === "AbortError" ? "Timeout en ImgBB" : (err?.message || "Error de red con ImgBB");
         return localFallback;
       }
-    }
-
-    function generateMockReceiptDataUrl({ purchaseId, raffleName, username, phone, refCode, details, amountUsd }) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 720;
-      canvas.height = 460;
-      const ctx = canvas.getContext("2d");
-
-      const grad = ctx.createLinearGradient(0, 0, 720, 460);
-      grad.addColorStop(0, "#0b1222");
-      grad.addColorStop(1, "#13213d");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 720, 460);
-
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 5;
-      ctx.strokeRect(18, 18, 684, 424);
-
-      ctx.fillStyle = "#fbbf24";
-      ctx.font = "bold 28px Segoe UI, sans-serif";
-      ctx.fillText("COMPROBANTE PAGO MÓVIL (MODO PRUEBA)", 48, 72);
-
-      ctx.fillStyle = "#00e5ff";
-      ctx.font = "bold 20px Segoe UI, sans-serif";
-      ctx.fillText(`Rifa: ${raffleName}`, 48, 118);
-
-      ctx.fillStyle = "#f3f6fc";
-      ctx.font = "20px Segoe UI, sans-serif";
-      ctx.fillText(`Orden: ${purchaseId}`, 48, 165);
-      ctx.fillText(`Usuario: ${username}  |  Tel: ${phone}`, 48, 205);
-      ctx.fillText(`Detalle: ${details}`, 48, 245);
-      ctx.fillText(`Referencia: ${refCode}`, 48, 285);
-
-      ctx.fillStyle = "#10b981";
-      ctx.font = "bold 28px Segoe UI, sans-serif";
-      ctx.fillText(`Monto: $${Number(amountUsd || 0).toFixed(2)}  (${formatBs(amountUsd)})`, 48, 345);
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "16px Segoe UI, sans-serif";
-      ctx.fillText(`Generado: ${new Date().toLocaleString()} · TAC-TAC ARENA`, 48, 405);
-
-      return canvas.toDataURL("image/png");
     }
 
     function buildApproveRejectMarkup(purchaseId) {
@@ -1714,77 +1650,9 @@
       }
     }
 
-    async function sendTelegramPhoto(photoUrl, caption, purchaseId = "", fileObj = null) {
-      const token = (state.credentials.telegramBotToken || "").trim();
-      const chatId = (state.credentials.telegramChatId || "").trim();
-      if (!token || !chatId) {
-        lastTelegramError = "Falta Telegram Bot Token o Chat ID en el panel oculto.";
-        return false;
-      }
-
+    async function sendTelegramReferenceNotice(text, purchaseId = "") {
       const replyMarkup = purchaseId ? buildApproveRejectMarkup(purchaseId) : null;
-      const safeCaption = String(caption || "").slice(0, 1024);
-
-      // 1) Si es URL pública de ImgBB, intentar sendPhoto directo por URL
-      if (photoUrl && /^https?:\/\//i.test(photoUrl)) {
-        try {
-          const body = { chat_id: chatId, photo: photoUrl, caption: safeCaption };
-          if (replyMarkup) body.reply_markup = replyMarkup;
-          const res = await fetchWithTimeout(
-            `https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(body)
-            },
-            15000
-          );
-          const data = await res.json();
-          if (data.ok) {
-            lastTelegramError = "";
-            return true;
-          }
-          lastTelegramError = data.description || `HTTP ${res.status}`;
-        } catch (err) {
-          lastTelegramError = err?.name === "AbortError" ? "Timeout enviando foto URL" : (err?.message || "Error enviando foto URL a Telegram");
-        }
-      }
-
-      // 2) Comprimir y enviar por multipart/form-data a sendPhoto
-      let blob = null;
-      if (fileObj) {
-        blob = await compressImageFileToBlob(fileObj, 1024, 0.78);
-      } else if (photoUrl && photoUrl.startsWith("data:")) {
-        blob = dataUrlToBlob(photoUrl);
-      }
-
-      if (blob) {
-        try {
-          const fd = new FormData();
-          fd.append("chat_id", chatId);
-          fd.append("photo", blob, "comprobante.jpg");
-          fd.append("caption", safeCaption);
-          if (replyMarkup) fd.append("reply_markup", JSON.stringify(replyMarkup));
-
-          const res = await fetchWithTimeout(
-            `https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`,
-            { method: "POST", body: fd },
-            20000
-          );
-          const data = await res.json();
-          if (data.ok) {
-            lastTelegramError = "";
-            return true;
-          }
-          lastTelegramError = data.description || `HTTP ${res.status}`;
-        } catch (err) {
-          lastTelegramError = err?.name === "AbortError" ? "Timeout subiendo foto a Telegram" : (err?.message || "Error subiendo foto a Telegram");
-        }
-        return sendTelegramMessage(`${safeCaption}\n(No se pudo adjuntar la foto: ${lastTelegramError})`, replyMarkup);
-      }
-
-      // 3) Respaldo final: mensaje de texto con botones Aprobar / Rechazar
-      return sendTelegramMessage(`${safeCaption}\n(Sin captura adjunta)`, replyMarkup);
+      return sendTelegramMessage(text, replyMarkup);
     }
 
     async function answerTelegramCallback(callbackQueryId, text) {
@@ -2056,7 +1924,7 @@
     }
 
     // =========================================================================
-    // COMPRA DE BOLETOS + IMGBB + TELEGRAM CON BOTONES INLINE
+    // COMPRA DE BOLETOS + TELEGRAM (SOLO NÚMERO DE REFERENCIA + BOTONES)
     // =========================================================================
     function openBuyTicketsModal(raffle) {
       const nums = Array.from(selectedNumbers).map(n => Number(n)).sort((a, b) => a - b);
@@ -2081,8 +1949,7 @@
       if (!raffle || numsKeys.length === 0) return;
 
       const refCode = document.getElementById("ticketRefInput").value.trim();
-      const file = document.getElementById("ticketCaptureFile").files[0];
-      if (!file) return showToast("Adjunta la captura de pantalla.");
+      if (!refCode) return showToast("Ingresa el número de referencia bancaria.");
 
       isSubmittingTicket = true;
       const submitBtn = document.getElementById("ticketSubmitBtn");
@@ -2092,9 +1959,6 @@
       }
 
       try {
-        showToast("Subiendo comprobante y notificando a Telegram...");
-        const captureUrl = await uploadToImgBB(file);
-
         const nowIso = new Date().toISOString();
         const purchaseId = "PUR-" + Date.now();
         for (const n of numsKeys) {
@@ -2102,7 +1966,7 @@
             username: currentUser.username,
             status: "pending",
             ref: refCode,
-            captureUrl,
+            captureUrl: "",
             createdAt: nowIso
           };
         }
@@ -2119,7 +1983,7 @@
           amountUsd: totalUsd,
           amountBs: Number((totalUsd * state.bcvRate).toFixed(2)),
           refCode,
-          captureUrl,
+          captureUrl: "",
           details: `Boletos: ${numsDisplay.join(", ")}`,
           status: "pending"
         });
@@ -2130,24 +1994,24 @@
         document.getElementById("ticketPaymentForm").reset();
         renderAll();
 
-        const caption =
+        const msg =
           `🎟️ NUEVA COMPRA DE BOLETOS\n` +
           `• Rifa: ${raffle.name}\n` +
           `• Usuario: ${currentUser.username} (${currentUser.phone})\n` +
           `• Números: ${numsDisplay.join(", ")}\n` +
           `• Monto: ${formatUsdBs(totalUsd)}\n` +
           `• Referencia: ${refCode}`;
-        const ok = await sendTelegramPhoto(captureUrl, caption, purchaseId, file);
+        const ok = await sendTelegramReferenceNotice(msg, purchaseId);
         showToast(
           ok
-            ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
+            ? "Referencia enviada a Telegram con botones de aprobación/rechazo."
             : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
         );
       } finally {
         isSubmittingTicket = false;
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = "Enviar Referencia y Capture";
+          submitBtn.textContent = "Enviar Referencia a Telegram";
         }
       }
     });
@@ -2413,8 +2277,7 @@
       e.preventDefault();
       if (!pendingAddonOrder || isSubmittingAddon) return;
       const refCode = document.getElementById("addonRefInput").value.trim();
-      const file = document.getElementById("addonCaptureFile").files[0];
-      if (!file) return showToast("Adjunta la captura del pago.");
+      if (!refCode) return showToast("Ingresa el número de referencia bancaria.");
 
       isSubmittingAddon = true;
       const submitBtn = document.getElementById("addonSubmitBtn");
@@ -2424,9 +2287,6 @@
       }
 
       try {
-        showToast("Subiendo comprobante y notificando a Telegram...");
-        const captureUrl = await uploadToImgBB(file);
-
         const nowIso = new Date().toISOString();
         const purchaseId = "ADD-" + Date.now();
         const purchaseObj = {
@@ -2440,7 +2300,7 @@
           amountUsd: pendingAddonOrder.amountUsd,
           amountBs: Number((pendingAddonOrder.amountUsd * state.bcvRate).toFixed(2)),
           refCode,
-          captureUrl,
+          captureUrl: "",
           details: pendingAddonOrder.details,
           meta: pendingAddonOrder,
           status: "pending"
@@ -2452,22 +2312,23 @@
         document.getElementById("addonPaymentForm").reset();
         pendingAddonOrder = null;
 
-        const ok = await sendTelegramPhoto(
-          captureUrl,
-          `⚡ COMPRA DE BOT / ACELERADOR\n• Usuario: ${currentUser.username}\n• Paquete: ${purchaseObj.details}\n• Monto: ${formatUsdBs(purchaseObj.amountUsd)}\n• Referencia: ${refCode}`,
-          purchaseId,
-          file
-        );
+        const msg =
+          `⚡ COMPRA DE BOT / ACELERADOR\n` +
+          `• Usuario: ${currentUser.username}\n` +
+          `• Paquete: ${purchaseObj.details}\n` +
+          `• Monto: ${formatUsdBs(purchaseObj.amountUsd)}\n` +
+          `• Referencia: ${refCode}`;
+        const ok = await sendTelegramReferenceNotice(msg, purchaseId);
         showToast(
           ok
-            ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
+            ? "Referencia enviada a Telegram con botones de aprobación/rechazo."
             : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
         );
       } finally {
         isSubmittingAddon = false;
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = "Enviar Comprobante de Bot / Aceleración";
+          submitBtn.textContent = "Enviar Referencia de Bot / Aceleración";
         }
       }
     });
@@ -2546,7 +2407,7 @@
     });
 
     // =========================================================================
-    // MODO PRUEBA INTERMITENTE (ENVÍA CAPTURA REAL EN CANVAS + BOTONES TELEGRAM)
+    // MODO PRUEBA INTERMITENTE (SOLO REFERENCIA + BOTONES TELEGRAM)
     // =========================================================================
     function appendSimLog(msg) {
       const stamp = new Date().toLocaleTimeString();
@@ -2655,22 +2516,13 @@
 
       const nowIso = new Date().toISOString();
       const purchaseId = `TEST-${item.kind.toUpperCase()}-${Date.now()}-${item.number}`;
-      const receiptDataUrl = generateMockReceiptDataUrl({
-        purchaseId,
-        raffleName: raffle.name,
-        username: item.user.username,
-        phone: item.user.phone,
-        refCode: item.refCode,
-        details: item.details,
-        amountUsd: item.amountUsd
-      });
 
       if (item.kind === "tickets") {
         raffle.tickets[item.number] = {
           username: item.user.username,
           status: "pending",
           ref: item.refCode,
-          captureUrl: receiptDataUrl,
+          captureUrl: "",
           createdAt: nowIso
         };
       }
@@ -2686,7 +2538,7 @@
         amountUsd: item.amountUsd,
         amountBs: Number((item.amountUsd * state.bcvRate).toFixed(2)),
         refCode: item.refCode,
-        captureUrl: receiptDataUrl,
+        captureUrl: "",
         details: item.details,
         meta: item.meta || undefined,
         status: "pending",
@@ -2697,7 +2549,7 @@
       saveState();
       if (currentUser) renderAll();
 
-      const caption =
+      const msg =
         `🧪 MODO PRUEBA — ${raffle.name}\n` +
         `• Orden: ${purchaseId}\n` +
         `• Usuario: ${item.user.username} (${item.user.phone})\n` +
@@ -2705,9 +2557,9 @@
         `• Monto: ${formatUsdBs(item.amountUsd)}\n` +
         `• Referencia: ${item.refCode}`;
 
-      const sent = await sendTelegramPhoto(receiptDataUrl, caption, purchaseId);
+      const sent = await sendTelegramReferenceNotice(msg, purchaseId);
       appendSimLog(
-        `${sent ? "Enviado con foto" : `Error TG (${lastTelegramError || "sin TG"})`} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
+        `${sent ? "Enviado" : `Error TG (${lastTelegramError || "sin TG"})`} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
       );
 
       if (activeAdminTab === "simtest" || activeAdminTab === "payments") {
@@ -2779,7 +2631,7 @@
               <input type="text" id="cfgTgChat" value="${escapeAttr(state.credentials.telegramChatId)}" placeholder="-1001234567890" />
             </div>
             <div class="field">
-              <label>ImgBB API Key</label>
+              <label>ImgBB API Key (solo imágenes de rifas)</label>
               <input type="text" id="cfgImgbbKey" value="${escapeAttr(state.credentials.imgbbApiKey)}" placeholder="Tu API Key de ImgBB" />
             </div>
             <div class="field">
@@ -3234,14 +3086,13 @@
                   <th>Detalle</th>
                   <th>Monto</th>
                   <th>Ref</th>
-                  <th>Captura</th>
                   <th>Acción</th>
                 </tr>
               </thead>
               <tbody>
                 ${
                   pending.length === 0
-                    ? `<tr><td colspan="6" class="muted">No hay pagos pendientes.</td></tr>`
+                    ? `<tr><td colspan="5" class="muted">No hay pagos pendientes.</td></tr>`
                     : pending
                         .map(
                           p => `
@@ -3250,7 +3101,6 @@
                         <td>${escapeHtml(p.details)}</td>
                         <td>${formatUsdBs(p.amountUsd)}</td>
                         <td><code>${escapeHtml(p.refCode)}</code></td>
-                        <td>${p.captureUrl ? `<a href="${escapeAttr(p.captureUrl)}" target="_blank" style="color:var(--cyan);">Ver capture</a>` : "-"}</td>
                         <td class="flex-gap">
                           <button type="button" class="success" onclick="approvePurchase('${p.id}')">Aprobar</button>
                           <button type="button" class="danger" onclick="rejectPurchase('${p.id}')">Rechazar</button>
@@ -3468,9 +3318,9 @@
         const pendingTestCount = state.purchases.filter(p => p.isTest && p.status === "pending").length;
         box.innerHTML = `
           <div class="panel" style="background:var(--bg-card-2);">
-            <h4 style="color:var(--cyan); margin-bottom:8px;">Modo Prueba Intermitente (Rifa + Foto Comprobante + Telegram)</h4>
+            <h4 style="color:var(--cyan); margin-bottom:8px;">Modo Prueba Intermitente (Rifa + Referencia + Telegram)</h4>
             <p class="muted" style="margin-bottom:12px;">
-              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden genera una captura de comprobante en Canvas y se envía como foto a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong>.
+              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden se envía como mensaje de texto a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong>.
             </p>
             ${lastTelegramError ? `<div class="bot-warning-box">⚠️ Último error de Telegram: <strong>${escapeHtml(lastTelegramError)}</strong></div>` : ""}
             <div class="form-grid">
