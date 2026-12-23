@@ -1140,6 +1140,7 @@
     let newRaffleImageDataUrl = "";
     let editingRaffleId = null;
     let editRaffleImageDataUrl = "";
+    let lastTelegramError = "";
 
     // Estado del simulador de pruebas intermitentes (no toca el resto del flujo)
     const testSimState = {
@@ -1322,7 +1323,7 @@
       box.textContent = msg;
       box.classList.add("show");
       clearTimeout(box._t);
-      box._t = setTimeout(() => box.classList.remove("show"), 3600);
+      box._t = setTimeout(() => box.classList.remove("show"), 4200);
     }
 
     function openModal(id) {
@@ -1473,13 +1474,13 @@
       saveState();
 
       const msg =
-        `🔐 *SOLICITUD DE RECUPERACIÓN DE CLAVE*\n` +
-        `• Usuario: \`${user.username}\`\n` +
+        `🔐 SOLICITUD DE RECUPERACIÓN DE CLAVE\n` +
+        `• Usuario: ${user.username}\n` +
         `• Nombre: ${user.fullName}\n` +
         `• Cédula: ${user.idCard}\n` +
         `• Teléfono: ${user.phone}\n` +
         `• Correo registrado: ${user.email}\n` +
-        `• Clave registrada: \`${user.password}\``;
+        `• Clave registrada: ${user.password}`;
 
       await sendTelegramMessage(msg);
 
@@ -1504,8 +1505,20 @@
     });
 
     // =========================================================================
-    // IMGBB & TELEGRAM API (CON BOTONES INLINE APROBAR / RECHAZAR)
+    // IMGBB & TELEGRAM API (CON BOTONES INLINE APROBAR / RECHAZAR Y RESPaldo)
     // =========================================================================
+    function dataUrlToBlob(dataUrl) {
+      const parts = String(dataUrl || "").split(",");
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/data:([^;]+);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+
     async function uploadToImgBB(file) {
       const apiKey = (state.credentials.imgbbApiKey || "").trim();
       if (!apiKey) {
@@ -1528,62 +1541,108 @@
       return data.data.url;
     }
 
+    function buildApproveRejectMarkup(purchaseId) {
+      const safeId = String(purchaseId || "").slice(0, 48);
+      return {
+        inline_keyboard: [
+          [
+            { text: "✅ Aprobar", callback_data: `cb_approve_${safeId}` },
+            { text: "❌ Rechazar", callback_data: `cb_reject_${safeId}` }
+          ]
+        ]
+      };
+    }
+
     async function sendTelegramMessage(text, replyMarkup = null) {
       const token = (state.credentials.telegramBotToken || "").trim();
       const chatId = (state.credentials.telegramChatId || "").trim();
-      if (!token || !chatId) return false;
+      if (!token || !chatId) {
+        lastTelegramError = "Falta Telegram Bot Token o Chat ID en el panel oculto.";
+        return false;
+      }
       try {
-        const body = { chat_id: chatId, text, parse_mode: "Markdown" };
+        const body = { chat_id: chatId, text: String(text || "").slice(0, 4096) };
         if (replyMarkup) body.reply_markup = replyMarkup;
-        await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body)
         });
+        const data = await res.json();
+        if (!data.ok) {
+          lastTelegramError = data.description || `HTTP ${res.status}`;
+          return false;
+        }
+        lastTelegramError = "";
         return true;
-      } catch {
+      } catch (err) {
+        lastTelegramError = err?.message || "Error de red al contactar Telegram";
         return false;
       }
     }
 
-    async function sendTelegramPhoto(photoUrl, caption, purchaseId = "") {
+    async function sendTelegramPhoto(photoUrl, caption, purchaseId = "", fileObj = null) {
       const token = (state.credentials.telegramBotToken || "").trim();
       const chatId = (state.credentials.telegramChatId || "").trim();
-      if (!token || !chatId) return false;
+      if (!token || !chatId) {
+        lastTelegramError = "Falta Telegram Bot Token o Chat ID en el panel oculto.";
+        return false;
+      }
 
-      const replyMarkup = purchaseId
-        ? {
-            inline_keyboard: [
-              [
-                { text: "✅ Aprobar", callback_data: `cb_approve_${purchaseId}` },
-                { text: "❌ Rechazar", callback_data: `cb_reject_${purchaseId}` }
-              ]
-            ]
+      const replyMarkup = purchaseId ? buildApproveRejectMarkup(purchaseId) : null;
+      const safeCaption = String(caption || "").slice(0, 1024);
+
+      // 1) Si tenemos File o dataURL, intentar multipart/form-data directo a sendPhoto
+      const blob = fileObj || (photoUrl && photoUrl.startsWith("data:") ? dataUrlToBlob(photoUrl) : null);
+      if (blob) {
+        try {
+          const fd = new FormData();
+          fd.append("chat_id", chatId);
+          fd.append("photo", blob, "comprobante.jpg");
+          fd.append("caption", safeCaption);
+          if (replyMarkup) fd.append("reply_markup", JSON.stringify(replyMarkup));
+
+          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
+            method: "POST",
+            body: fd
+          });
+          const data = await res.json();
+          if (data.ok) {
+            lastTelegramError = "";
+            return true;
           }
-        : null;
-
-      if (!photoUrl || photoUrl.startsWith("data:")) {
-        return sendTelegramMessage(`${caption}\n(Captura adjunta en el panel admin)`, replyMarkup);
+          lastTelegramError = data.description || `HTTP ${res.status}`;
+        } catch (err) {
+          lastTelegramError = err?.message || "Error subiendo foto a Telegram";
+        }
+        // Respaldo: enviar mensaje con botones para aprobar/rechazar aunque no suba la foto
+        return sendTelegramMessage(`${safeCaption}\n(Captura guardada localmente en el panel admin)`, replyMarkup);
       }
 
-      try {
-        const body = {
-          chat_id: chatId,
-          photo: photoUrl,
-          caption,
-          parse_mode: "Markdown"
-        };
-        if (replyMarkup) body.reply_markup = replyMarkup;
-
-        await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
-        });
-        return true;
-      } catch {
-        return sendTelegramMessage(`${caption}\nURL Captura: ${photoUrl}`, replyMarkup);
+      // 2) Si es URL pública, intentar sendPhoto sin parse_mode (evita fallos por guiones bajos)
+      if (photoUrl && /^https?:\/\//i.test(photoUrl)) {
+        try {
+          const body = { chat_id: chatId, photo: photoUrl, caption: safeCaption };
+          if (replyMarkup) body.reply_markup = replyMarkup;
+          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json();
+          if (data.ok) {
+            lastTelegramError = "";
+            return true;
+          }
+          lastTelegramError = data.description || `HTTP ${res.status}`;
+        } catch (err) {
+          lastTelegramError = err?.message || "Error enviando foto URL a Telegram";
+        }
+        return sendTelegramMessage(`${safeCaption}\nCaptura: ${photoUrl}`, replyMarkup);
       }
+
+      // 3) Sin imagen: enviar mensaje directo con botones Aprobar / Rechazar
+      return sendTelegramMessage(`${safeCaption}\n(Sin captura adjunta)`, replyMarkup);
     }
 
     async function answerTelegramCallback(callbackQueryId, text) {
@@ -1881,7 +1940,7 @@
       try {
         captureUrl = await uploadToImgBB(file);
       } catch {
-        return showToast("No se pudo subir a ImgBB. Revisa tu API Key en el panel oculto.");
+        captureUrl = "";
       }
 
       const nowIso = new Date().toISOString();
@@ -1920,14 +1979,18 @@
       renderAll();
 
       const caption =
-        `🎟️ *NUEVA COMPRA DE BOLETOS*\n` +
-        `• Rifa: *${raffle.name}*\n` +
-        `• Usuario: \`${currentUser.username}\` (${currentUser.phone})\n` +
-        `• Números: *${numsDisplay.join(", ")}*\n` +
-        `• Monto: *${formatUsdBs(totalUsd)}*\n` +
-        `• Referencia: \`${refCode}\``;
-      await sendTelegramPhoto(captureUrl, caption, purchaseId);
-      showToast("Comprobante enviado a Telegram con botones de aprobación/rechazo.");
+        `🎟️ NUEVA COMPRA DE BOLETOS\n` +
+        `• Rifa: ${raffle.name}\n` +
+        `• Usuario: ${currentUser.username} (${currentUser.phone})\n` +
+        `• Números: ${numsDisplay.join(", ")}\n` +
+        `• Monto: ${formatUsdBs(totalUsd)}\n` +
+        `• Referencia: ${refCode}`;
+      const ok = await sendTelegramPhoto(captureUrl, caption, purchaseId, file);
+      showToast(
+        ok
+          ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
+          : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
+      );
     });
 
     // =========================================================================
@@ -2199,7 +2262,7 @@
       try {
         captureUrl = await uploadToImgBB(file);
       } catch {
-        return showToast("Error subiendo a ImgBB.");
+        captureUrl = "";
       }
 
       const nowIso = new Date().toISOString();
@@ -2226,12 +2289,17 @@
       document.getElementById("addonPaymentForm").reset();
       pendingAddonOrder = null;
 
-      await sendTelegramPhoto(
+      const ok = await sendTelegramPhoto(
         captureUrl,
-        `⚡ *COMPRA DE BOT / ACELERADOR*\n• Usuario: \`${currentUser.username}\`\n• Paquete: *${state.purchases[0].details}*\n• Monto: *${formatUsdBs(state.purchases[0].amountUsd)}*\n• Referencia: \`${refCode}\``,
-        purchaseId
+        `⚡ COMPRA DE BOT / ACELERADOR\n• Usuario: ${currentUser.username}\n• Paquete: ${state.purchases[0].details}\n• Monto: ${formatUsdBs(state.purchases[0].amountUsd)}\n• Referencia: ${refCode}`,
+        purchaseId,
+        file
       );
-      showToast("Comprobante enviado a Telegram con botones de aprobación/rechazo.");
+      showToast(
+        ok
+          ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
+          : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
+      );
     });
 
     // =========================================================================
@@ -2454,16 +2522,16 @@
       if (currentUser) renderAll();
 
       const caption =
-        `🧪 *MODO PRUEBA — ${raffle.name}*\n` +
-        `• Orden: \`${purchaseId}\`\n` +
-        `• Usuario: \`${item.user.username}\` (${item.user.phone})\n` +
-        `• Detalle: *${item.details}*\n` +
-        `• Monto: *${formatUsdBs(item.amountUsd)}*\n` +
-        `• Referencia: \`${item.refCode}\``;
+        `🧪 MODO PRUEBA — ${raffle.name}\n` +
+        `• Orden: ${purchaseId}\n` +
+        `• Usuario: ${item.user.username} (${item.user.phone})\n` +
+        `• Detalle: ${item.details}\n` +
+        `• Monto: ${formatUsdBs(item.amountUsd)}\n` +
+        `• Referencia: ${item.refCode}`;
 
       const sent = await sendTelegramPhoto(captureUrl, caption, purchaseId);
       appendSimLog(
-        `${sent ? "Enviado" : "Guardado local (sin TG)"} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
+        `${sent ? "Enviado" : `Error TG (${lastTelegramError || "sin TG"})`} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
       );
 
       if (activeAdminTab === "simtest" || activeAdminTab === "payments") {
@@ -2523,6 +2591,7 @@
           <p class="muted" style="margin-bottom:12px;">
             Ingresa aquí tus credenciales sin dejar claves quemadas en el código fuente.
           </p>
+          ${lastTelegramError ? `<div class="bot-warning-box">⚠️ Último error de Telegram: <strong>${escapeHtml(lastTelegramError)}</strong></div>` : ""}
           <div class="form-grid">
             <div class="field">
               <label>Telegram Bot Token</label>
@@ -2566,8 +2635,9 @@
           state.credentials.telegramBotToken = document.getElementById("cfgTgToken").value.trim();
           state.credentials.telegramChatId = document.getElementById("cfgTgChat").value.trim();
           saveState();
-          const ok = await sendTelegramMessage("✅ *TAC-TAC ARENA*: Conexión de prueba exitosa.");
-          showToast(ok ? "Mensaje de prueba enviado a Telegram." : "Verifica Bot Token y Chat ID.");
+          const ok = await sendTelegramMessage("✅ TAC-TAC ARENA: Conexión de prueba exitosa.");
+          renderAdminTab();
+          showToast(ok ? "Mensaje de prueba enviado a Telegram." : `Error Telegram: ${lastTelegramError || "verifica Token y Chat ID"}`);
         };
 
         document.getElementById("pullCloudBtn").onclick = async () => {
@@ -3213,6 +3283,7 @@
             <p class="muted" style="margin-bottom:12px;">
               Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden se envía a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong> para que el polling existente la aplique en la rifa.
             </p>
+            ${lastTelegramError ? `<div class="bot-warning-box">⚠️ Último error de Telegram: <strong>${escapeHtml(lastTelegramError)}</strong></div>` : ""}
             <div class="form-grid">
               <div class="field">
                 <label>Rifa a probar</label>
@@ -3303,7 +3374,7 @@
       if (!state.pagoMovilAccounts.some(pm => pm.active) && state.pagoMovilAccounts[0]) {
         state.pagoMovilAccounts[0].active = true;
       }
-      const primary = state.pagoMovilAccounts.find(x => pm => pm.active) || state.pagoMovilAccounts[0];
+      const primary = state.pagoMovilAccounts.find(x => x.active) || state.pagoMovilAccounts[0];
       state.pagoMovil = {
         banco: primary.banco,
         cedula: primary.cedula,
