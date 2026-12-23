@@ -1535,7 +1535,7 @@
     });
 
     // =========================================================================
-    // IMGBB (SOLO PARA IMÁGENES DE RIFAS) & TELEGRAM API (FOTO URL + TEXTO)
+    // IMGBB (SOLO PARA IMÁGENES DE RIFAS) & TELEGRAM API (TEXTO + BOTONES)
     // =========================================================================
     function fileToDataUrl(file) {
       return new Promise((resolve, reject) => {
@@ -1702,11 +1702,13 @@
 
     async function sendTelegramReferenceNotice(text, purchaseId = "", photoUrl = "") {
       const replyMarkup = purchaseId ? buildApproveRejectMarkup(purchaseId) : null;
+      // Prioriza sendMessage con texto + botones para garantizar entrega inmediata;
+      // si hay URL pública de imagen, envía la foto como complemento sin bloquear el aviso.
+      const textSent = await sendTelegramMessage(text, replyMarkup);
       if (photoUrl && /^https?:\/\//i.test(String(photoUrl).trim())) {
-        const photoSent = await sendTelegramPhoto(photoUrl, text, replyMarkup);
-        if (photoSent) return true;
+        await sendTelegramPhoto(photoUrl, `Imagen de la rifa (${purchaseId || "orden"})`, null);
       }
-      return sendTelegramMessage(text, replyMarkup);
+      return textSent;
     }
 
     async function answerTelegramCallback(callbackQueryId, text) {
