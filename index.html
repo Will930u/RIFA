@@ -903,7 +903,7 @@
           <label>Captura de pantalla del pago (ImgBB -> Telegram con botones Aprobar / Rechazar) *</label>
           <input type="file" id="ticketCaptureFile" accept="image/*" required />
         </div>
-        <button type="submit" class="primary" style="width:100%;">Enviar Referencia y Capture</button>
+        <button type="submit" id="ticketSubmitBtn" class="primary" style="width:100%;">Enviar Referencia y Capture</button>
       </form>
     </div>
   </div>
@@ -985,7 +985,7 @@
             <input type="file" id="addonCaptureFile" accept="image/*" required />
           </div>
         </div>
-        <button type="submit" class="success" style="width:100%;">Enviar Comprobante de Bot / Aceleración</button>
+        <button type="submit" id="addonSubmitBtn" class="success" style="width:100%;">Enviar Comprobante de Bot / Aceleración</button>
       </form>
     </div>
   </div>
@@ -1152,8 +1152,9 @@
     let editRaffleImageDataUrl = "";
     let lastTelegramError = "";
     let lastImgbbError = "";
+    let isSubmittingTicket = false;
+    let isSubmittingAddon = false;
 
-    // Estado del simulador de pruebas intermitentes
     const testSimState = {
       running: false,
       timerId: null,
@@ -1188,8 +1189,8 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (err) {
-        showToast("Aviso: espacio local lleno. Usa una API Key de ImgBB para imágenes livianas.");
+      } catch {
+        showToast("Aviso: espacio local lleno. Usa ImgBB para imágenes livianas.");
       }
       syncCloudIfConfigured();
     }
@@ -1218,11 +1219,20 @@
       const dbUrl = (state.credentials.firebaseDatabaseUrl || "").trim().replace(/\/+$/, "");
       if (!dbUrl) return;
       try {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 8000);
+        const lightweightPurchases = (state.purchases || []).slice(0, 60).map(p => ({
+          ...p,
+          captureUrl: p.captureUrl && p.captureUrl.startsWith("data:") ? "" : p.captureUrl
+        }));
+        const payload = { ...state, purchases: lightweightPurchases };
         await fetch(`${dbUrl}/tactac_arena_state.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state)
+          body: JSON.stringify(payload),
+          signal: controller.signal
         });
+        clearTimeout(t);
       } catch {
         // Silencioso en modo local/desconectado
       }
@@ -1338,7 +1348,7 @@
       box.textContent = msg;
       box.classList.add("show");
       clearTimeout(box._t);
-      box._t = setTimeout(() => box.classList.remove("show"), 4500);
+      box._t = setTimeout(() => box.classList.remove("show"), 5000);
     }
 
     function openModal(id) {
@@ -1520,7 +1530,7 @@
     });
 
     // =========================================================================
-    // IMGBB & TELEGRAM API (CON RESPALDO LOCAL AUTOMÁTICO Y COMPROBANTE CANVAS)
+    // IMGBB & TELEGRAM API (CON COMPRESIÓN, TIMEOUT Y RESPALDO)
     // =========================================================================
     function fileToDataUrl(file) {
       return new Promise((resolve, reject) => {
@@ -1529,6 +1539,38 @@
         reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
         reader.readAsDataURL(file);
       });
+    }
+
+    async function compressImageFileToBlob(file, maxDim = 1100, quality = 0.8) {
+      if (!file) return null;
+      try {
+        const dataUrl = await fileToDataUrl(file);
+        const img = new Image();
+        await new Promise((res, rej) => {
+          img.onload = res;
+          img.onerror = rej;
+          img.src = dataUrl;
+        });
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+        return blob || file;
+      } catch {
+        return file;
+      }
     }
 
     function dataUrlToBlob(dataUrl) {
@@ -1543,10 +1585,21 @@
       return new Blob([bytes], { type: mime });
     }
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function uploadToImgBB(file) {
       if (!file) return "";
       const apiKey = (state.credentials.imgbbApiKey || "").trim();
-      const localFallback = await fileToDataUrl(file);
+      const compressedBlob = await compressImageFileToBlob(file, 1024, 0.78);
+      const localFallback = await fileToDataUrl(compressedBlob || file);
 
       if (!apiKey) {
         lastImgbbError = "Sin API Key de ImgBB (usando imagen local).";
@@ -1555,11 +1608,12 @@
 
       try {
         const formData = new FormData();
-        formData.append("image", file);
-        const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
-          method: "POST",
-          body: formData
-        });
+        formData.append("image", compressedBlob || file, "comprobante.jpg");
+        const res = await fetchWithTimeout(
+          `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
+          { method: "POST", body: formData },
+          15000
+        );
         const data = await res.json();
         const url = data?.data?.display_url || data?.data?.url || "";
         if (data?.success && url) {
@@ -1569,7 +1623,7 @@
         lastImgbbError = data?.error?.message || `HTTP ${res.status} en ImgBB`;
         return localFallback;
       } catch (err) {
-        lastImgbbError = err?.message || "Error de red con ImgBB";
+        lastImgbbError = err?.name === "AbortError" ? "Timeout en ImgBB" : (err?.message || "Error de red con ImgBB");
         return localFallback;
       }
     }
@@ -1638,11 +1692,15 @@
       try {
         const body = { chat_id: chatId, text: String(text || "").slice(0, 4096) };
         if (replyMarkup) body.reply_markup = replyMarkup;
-        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
-        });
+        const res = await fetchWithTimeout(
+          `https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          },
+          15000
+        );
         const data = await res.json();
         if (!data.ok) {
           lastTelegramError = data.description || `HTTP ${res.status}`;
@@ -1651,7 +1709,7 @@
         lastTelegramError = "";
         return true;
       } catch (err) {
-        lastTelegramError = err?.message || "Error de red al contactar Telegram";
+        lastTelegramError = err?.name === "AbortError" ? "Timeout al contactar Telegram" : (err?.message || "Error de red al contactar Telegram");
         return false;
       }
     }
@@ -1667,42 +1725,20 @@
       const replyMarkup = purchaseId ? buildApproveRejectMarkup(purchaseId) : null;
       const safeCaption = String(caption || "").slice(0, 1024);
 
-      // 1) Si tenemos File o dataURL, enviar multipart/form-data directo a sendPhoto
-      const blob = fileObj || (photoUrl && photoUrl.startsWith("data:") ? dataUrlToBlob(photoUrl) : null);
-      if (blob) {
-        try {
-          const fd = new FormData();
-          fd.append("chat_id", chatId);
-          fd.append("photo", blob, "comprobante.png");
-          fd.append("caption", safeCaption);
-          if (replyMarkup) fd.append("reply_markup", JSON.stringify(replyMarkup));
-
-          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
-            method: "POST",
-            body: fd
-          });
-          const data = await res.json();
-          if (data.ok) {
-            lastTelegramError = "";
-            return true;
-          }
-          lastTelegramError = data.description || `HTTP ${res.status}`;
-        } catch (err) {
-          lastTelegramError = err?.message || "Error subiendo foto a Telegram";
-        }
-        return sendTelegramMessage(`${safeCaption}\n(Captura guardada localmente en el panel admin)`, replyMarkup);
-      }
-
-      // 2) Si es URL pública, intentar sendPhoto sin parse_mode
+      // 1) Si es URL pública de ImgBB, intentar sendPhoto directo por URL
       if (photoUrl && /^https?:\/\//i.test(photoUrl)) {
         try {
           const body = { chat_id: chatId, photo: photoUrl, caption: safeCaption };
           if (replyMarkup) body.reply_markup = replyMarkup;
-          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
-          });
+          const res = await fetchWithTimeout(
+            `https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body)
+            },
+            15000
+          );
           const data = await res.json();
           if (data.ok) {
             lastTelegramError = "";
@@ -1710,12 +1746,44 @@
           }
           lastTelegramError = data.description || `HTTP ${res.status}`;
         } catch (err) {
-          lastTelegramError = err?.message || "Error enviando foto URL a Telegram";
+          lastTelegramError = err?.name === "AbortError" ? "Timeout enviando foto URL" : (err?.message || "Error enviando foto URL a Telegram");
         }
-        return sendTelegramMessage(`${safeCaption}\nCaptura: ${photoUrl}`, replyMarkup);
       }
 
-      // 3) Sin imagen: enviar mensaje directo con botones Aprobar / Rechazar
+      // 2) Comprimir y enviar por multipart/form-data a sendPhoto
+      let blob = null;
+      if (fileObj) {
+        blob = await compressImageFileToBlob(fileObj, 1024, 0.78);
+      } else if (photoUrl && photoUrl.startsWith("data:")) {
+        blob = dataUrlToBlob(photoUrl);
+      }
+
+      if (blob) {
+        try {
+          const fd = new FormData();
+          fd.append("chat_id", chatId);
+          fd.append("photo", blob, "comprobante.jpg");
+          fd.append("caption", safeCaption);
+          if (replyMarkup) fd.append("reply_markup", JSON.stringify(replyMarkup));
+
+          const res = await fetchWithTimeout(
+            `https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`,
+            { method: "POST", body: fd },
+            20000
+          );
+          const data = await res.json();
+          if (data.ok) {
+            lastTelegramError = "";
+            return true;
+          }
+          lastTelegramError = data.description || `HTTP ${res.status}`;
+        } catch (err) {
+          lastTelegramError = err?.name === "AbortError" ? "Timeout subiendo foto a Telegram" : (err?.message || "Error subiendo foto a Telegram");
+        }
+        return sendTelegramMessage(`${safeCaption}\n(No se pudo adjuntar la foto: ${lastTelegramError})`, replyMarkup);
+      }
+
+      // 3) Respaldo final: mensaje de texto con botones Aprobar / Rechazar
       return sendTelegramMessage(`${safeCaption}\n(Sin captura adjunta)`, replyMarkup);
     }
 
@@ -1723,11 +1791,15 @@
       const token = (state.credentials.telegramBotToken || "").trim();
       if (!token || !callbackQueryId) return;
       try {
-        await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/answerCallbackQuery`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ callback_query_id: callbackQueryId, text })
-        });
+        await fetchWithTimeout(
+          `https://api.telegram.org/bot${encodeURIComponent(token)}/answerCallbackQuery`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ callback_query_id: callbackQueryId, text })
+          },
+          8000
+        );
       } catch {
         // Silencioso
       }
@@ -1738,8 +1810,10 @@
       if (!token) return;
       try {
         const offset = Number(state.lastTgUpdateId || 0) + 1;
-        const res = await fetch(
-          `https://api.telegram.org/bot${encodeURIComponent(token)}/getUpdates?offset=${offset}&timeout=0`
+        const res = await fetchWithTimeout(
+          `https://api.telegram.org/bot${encodeURIComponent(token)}/getUpdates?offset=${offset}&timeout=0`,
+          {},
+          8000
         );
         const data = await res.json();
         if (!data.ok || !Array.isArray(data.result) || data.result.length === 0) return;
@@ -2000,6 +2074,7 @@
 
     document.getElementById("ticketPaymentForm").addEventListener("submit", async e => {
       e.preventDefault();
+      if (isSubmittingTicket) return;
       const raffle = state.raffles.find(r => r.id === selectedRaffleId);
       const numsKeys = Array.from(selectedNumbers).sort((a, b) => Number(a) - Number(b));
       const numsDisplay = numsKeys.map(n => Number(n));
@@ -2009,57 +2084,72 @@
       const file = document.getElementById("ticketCaptureFile").files[0];
       if (!file) return showToast("Adjunta la captura de pantalla.");
 
-      showToast("Subiendo comprobante...");
-      const captureUrl = await uploadToImgBB(file);
-
-      const nowIso = new Date().toISOString();
-      const purchaseId = "PUR-" + Date.now();
-      for (const n of numsKeys) {
-        raffle.tickets[Number(n)] = {
-          username: currentUser.username,
-          status: "pending",
-          ref: refCode,
-          captureUrl,
-          createdAt: nowIso
-        };
+      isSubmittingTicket = true;
+      const submitBtn = document.getElementById("ticketSubmitBtn");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Enviando a Telegram...";
       }
 
-      const totalUsd = numsKeys.length * Number(raffle.ticketPriceUsd);
-      state.purchases.unshift({
-        id: purchaseId,
-        dateIso: nowIso,
-        type: "tickets",
-        raffleId: raffle.id,
-        username: currentUser.username,
-        phone: currentUser.phone,
-        referrer: currentUser.referredBy || "",
-        amountUsd: totalUsd,
-        amountBs: Number((totalUsd * state.bcvRate).toFixed(2)),
-        refCode,
-        captureUrl,
-        details: `Boletos: ${numsDisplay.join(", ")}`,
-        status: "pending"
-      });
+      try {
+        showToast("Subiendo comprobante y notificando a Telegram...");
+        const captureUrl = await uploadToImgBB(file);
 
-      selectedNumbers.clear();
-      saveState();
-      closeModal("buyTicketsModal");
-      document.getElementById("ticketPaymentForm").reset();
-      renderAll();
+        const nowIso = new Date().toISOString();
+        const purchaseId = "PUR-" + Date.now();
+        for (const n of numsKeys) {
+          raffle.tickets[Number(n)] = {
+            username: currentUser.username,
+            status: "pending",
+            ref: refCode,
+            captureUrl,
+            createdAt: nowIso
+          };
+        }
 
-      const caption =
-        `🎟️ NUEVA COMPRA DE BOLETOS\n` +
-        `• Rifa: ${raffle.name}\n` +
-        `• Usuario: ${currentUser.username} (${currentUser.phone})\n` +
-        `• Números: ${numsDisplay.join(", ")}\n` +
-        `• Monto: ${formatUsdBs(totalUsd)}\n` +
-        `• Referencia: ${refCode}`;
-      const ok = await sendTelegramPhoto(captureUrl, caption, purchaseId, file);
-      showToast(
-        ok
-          ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
-          : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
-      );
+        const totalUsd = numsKeys.length * Number(raffle.ticketPriceUsd);
+        state.purchases.unshift({
+          id: purchaseId,
+          dateIso: nowIso,
+          type: "tickets",
+          raffleId: raffle.id,
+          username: currentUser.username,
+          phone: currentUser.phone,
+          referrer: currentUser.referredBy || "",
+          amountUsd: totalUsd,
+          amountBs: Number((totalUsd * state.bcvRate).toFixed(2)),
+          refCode,
+          captureUrl,
+          details: `Boletos: ${numsDisplay.join(", ")}`,
+          status: "pending"
+        });
+
+        selectedNumbers.clear();
+        saveState();
+        closeModal("buyTicketsModal");
+        document.getElementById("ticketPaymentForm").reset();
+        renderAll();
+
+        const caption =
+          `🎟️ NUEVA COMPRA DE BOLETOS\n` +
+          `• Rifa: ${raffle.name}\n` +
+          `• Usuario: ${currentUser.username} (${currentUser.phone})\n` +
+          `• Números: ${numsDisplay.join(", ")}\n` +
+          `• Monto: ${formatUsdBs(totalUsd)}\n` +
+          `• Referencia: ${refCode}`;
+        const ok = await sendTelegramPhoto(captureUrl, caption, purchaseId, file);
+        showToast(
+          ok
+            ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
+            : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
+        );
+      } finally {
+        isSubmittingTicket = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Enviar Referencia y Capture";
+        }
+      }
     });
 
     // =========================================================================
@@ -2321,49 +2411,65 @@
 
     document.getElementById("addonPaymentForm").addEventListener("submit", async e => {
       e.preventDefault();
-      if (!pendingAddonOrder) return;
+      if (!pendingAddonOrder || isSubmittingAddon) return;
       const refCode = document.getElementById("addonRefInput").value.trim();
       const file = document.getElementById("addonCaptureFile").files[0];
       if (!file) return showToast("Adjunta la captura del pago.");
 
-      showToast("Subiendo captura...");
-      const captureUrl = await uploadToImgBB(file);
+      isSubmittingAddon = true;
+      const submitBtn = document.getElementById("addonSubmitBtn");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Enviando a Telegram...";
+      }
 
-      const nowIso = new Date().toISOString();
-      const purchaseId = "ADD-" + Date.now();
-      state.purchases.unshift({
-        id: purchaseId,
-        dateIso: nowIso,
-        type: pendingAddonOrder.type,
-        raffleId: pendingAddonOrder.raffleId,
-        username: currentUser.username,
-        phone: currentUser.phone,
-        referrer: currentUser.referredBy || "",
-        amountUsd: pendingAddonOrder.amountUsd,
-        amountBs: Number((pendingAddonOrder.amountUsd * state.bcvRate).toFixed(2)),
-        refCode,
-        captureUrl,
-        details: pendingAddonOrder.details,
-        meta: pendingAddonOrder,
-        status: "pending"
-      });
+      try {
+        showToast("Subiendo comprobante y notificando a Telegram...");
+        const captureUrl = await uploadToImgBB(file);
 
-      saveState();
-      closeModal("botShopModal");
-      document.getElementById("addonPaymentForm").reset();
-      pendingAddonOrder = null;
+        const nowIso = new Date().toISOString();
+        const purchaseId = "ADD-" + Date.now();
+        const purchaseObj = {
+          id: purchaseId,
+          dateIso: nowIso,
+          type: pendingAddonOrder.type,
+          raffleId: pendingAddonOrder.raffleId,
+          username: currentUser.username,
+          phone: currentUser.phone,
+          referrer: currentUser.referredBy || "",
+          amountUsd: pendingAddonOrder.amountUsd,
+          amountBs: Number((pendingAddonOrder.amountUsd * state.bcvRate).toFixed(2)),
+          refCode,
+          captureUrl,
+          details: pendingAddonOrder.details,
+          meta: pendingAddonOrder,
+          status: "pending"
+        };
+        state.purchases.unshift(purchaseObj);
 
-      const ok = await sendTelegramPhoto(
-        captureUrl,
-        `⚡ COMPRA DE BOT / ACELERADOR\n• Usuario: ${currentUser.username}\n• Paquete: ${state.purchases[0].details}\n• Monto: ${formatUsdBs(state.purchases[0].amountUsd)}\n• Referencia: ${refCode}`,
-        purchaseId,
-        file
-      );
-      showToast(
-        ok
-          ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
-          : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
-      );
+        saveState();
+        closeModal("botShopModal");
+        document.getElementById("addonPaymentForm").reset();
+        pendingAddonOrder = null;
+
+        const ok = await sendTelegramPhoto(
+          captureUrl,
+          `⚡ COMPRA DE BOT / ACELERADOR\n• Usuario: ${currentUser.username}\n• Paquete: ${purchaseObj.details}\n• Monto: ${formatUsdBs(purchaseObj.amountUsd)}\n• Referencia: ${refCode}`,
+          purchaseId,
+          file
+        );
+        showToast(
+          ok
+            ? "Comprobante enviado a Telegram con botones de aprobación/rechazo."
+            : `No llegó a Telegram: ${lastTelegramError || "revisa credenciales"}`
+        );
+      } finally {
+        isSubmittingAddon = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Enviar Comprobante de Bot / Aceleración";
+        }
+      }
     });
 
     // =========================================================================
@@ -3457,7 +3563,7 @@
       if (!state.pagoMovilAccounts.some(pm => pm.active) && state.pagoMovilAccounts[0]) {
         state.pagoMovilAccounts[0].active = true;
       }
-      const primary = state.pagoMovilAccounts.find(x => x.active) || state.pagoMovilAccounts[0];
+      const primary = state.pagoMovilAccounts.find(x => pm.active) || state.pagoMovilAccounts[0];
       state.pagoMovil = {
         banco: primary.banco,
         cedula: primary.cedula,
