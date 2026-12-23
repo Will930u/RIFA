@@ -603,6 +603,20 @@
       border-radius: 12px;
       display: inline-block;
     }
+
+    .test-log-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
@@ -1004,6 +1018,7 @@
         <button type="button" class="tab-btn" data-admin-tab="records">Compras & Premios</button>
         <button type="button" class="tab-btn" data-admin-tab="stats">Estadísticas</button>
         <button type="button" class="tab-btn" data-admin-tab="earnings">Ganancias Detalladas</button>
+        <button type="button" class="tab-btn" data-admin-tab="simtest">Modo Prueba</button>
       </div>
 
       <div id="adminTabContent"></div>
@@ -1125,6 +1140,16 @@
     let newRaffleImageDataUrl = "";
     let editingRaffleId = null;
     let editRaffleImageDataUrl = "";
+
+    // Estado del simulador de pruebas intermitentes (no toca el resto del flujo)
+    const testSimState = {
+      running: false,
+      timerId: null,
+      queue: [],
+      sentCount: 0,
+      totalCount: 0,
+      logs: []
+    };
 
     function loadState() {
       try {
@@ -1788,7 +1813,7 @@
 
       for (let i = 1; i <= raffle.totalNumbers; i++) {
         const numKey = String(i).padStart(3, "0");
-        const tInfo = raffle.tickets?.[numKey] || raffle.tickets?.[String(i).padStart(2, "0")];
+        const tInfo = raffle.tickets?.[String(i)] || raffle.tickets?.[numKey] || raffle.tickets?.[String(i).padStart(2, "0")];
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "num-btn";
@@ -1862,7 +1887,7 @@
       const nowIso = new Date().toISOString();
       const purchaseId = "PUR-" + Date.now();
       for (const n of numsKeys) {
-        raffle.tickets[n] = {
+        raffle.tickets[Number(n)] = {
           username: currentUser.username,
           status: "pending",
           ref: refCode,
@@ -2281,6 +2306,214 @@
         renderAdminTab();
       });
     });
+
+    // =========================================================================
+    // MODO PRUEBA INTERMITENTE (SIMULA USUARIOS, BOLETOS, BOT Y ACELERACIÓN)
+    // =========================================================================
+    function appendSimLog(msg) {
+      const stamp = new Date().toLocaleTimeString();
+      testSimState.logs.unshift(`[${stamp}] ${msg}`);
+      if (testSimState.logs.length > 120) testSimState.logs.length = 120;
+      const box = document.getElementById("simLogBox");
+      if (box) box.textContent = testSimState.logs.join("\n");
+    }
+
+    function ensureMockUser(idx) {
+      const baseNames = ["carlos", "maria", "jose", "ana", "luis", "sofia", "diego", "valeria", "pedro", "elena"];
+      const username = `test_${baseNames[idx % baseNames.length]}_${idx}`;
+      let user = state.users.find(u => u.username === username);
+      if (!user) {
+        user = {
+          username,
+          password: "testuser123",
+          fullName: `Usuario Prueba ${idx}`,
+          idCard: `V-${10000000 + idx}`,
+          phone: `0414-${String(1000000 + ((idx * 7919) % 8999999))}`,
+          email: `${username}@prueba.local`,
+          referredBy: "",
+          createdAt: new Date().toISOString()
+        };
+        state.users.push(user);
+      }
+      return user;
+    }
+
+    function buildMockTestQueue(raffle, count, includeBot, includeBoost) {
+      const maxNumbers = Math.max(1, Number(raffle.totalNumbers || 100));
+      const limit = Math.min(maxNumbers, Math.max(1, Number(count || 5)));
+      const queue = [];
+
+      for (let n = 1; n <= limit; n++) {
+        const user = ensureMockUser(n);
+        const refCode = `TEST-PM-${raffle.id.slice(-4)}-${String(n).padStart(3, "0")}`;
+
+        queue.push({
+          kind: "tickets",
+          raffleId: raffle.id,
+          number: n,
+          user,
+          refCode,
+          amountUsd: Number(raffle.ticketPriceUsd || 1),
+          details: `PRUEBA Boletos: ${n}`
+        });
+
+        if (includeBoost && n % 5 === 0) {
+          const boostCfg = state.shopConfig.boosters[0] || { mult: 2, priceUsd: 1.5 };
+          queue.push({
+            kind: "booster",
+            raffleId: raffle.id,
+            number: n,
+            user,
+            refCode: `TEST-ACL-${String(n).padStart(3, "0")}`,
+            amountUsd: Number(boostCfg.priceUsd || 1.5),
+            meta: {
+              type: "booster",
+              raffleId: raffle.id,
+              mult: Number(boostCfg.mult || 2),
+              amountUsd: Number(boostCfg.priceUsd || 1.5)
+            },
+            details: `PRUEBA Acelerador x${boostCfg.mult || 2} (${raffle.name})`
+          });
+        }
+
+        if (includeBot && n % 10 === 0) {
+          const durCfg = state.shopConfig.durations[0] || { minutes: 5, priceUsd: 1.0 };
+          const spdCfg = state.shopConfig.speeds[0] || { tps: 3, extraUsd: 0.5 };
+          const botUsd = Number(durCfg.priceUsd || 1.0) + Number(spdCfg.extraUsd || 0.5);
+          queue.push({
+            kind: "bot",
+            raffleId: raffle.id,
+            number: n,
+            user,
+            refCode: `TEST-BOT-${String(n).padStart(3, "0")}`,
+            amountUsd: botUsd,
+            meta: {
+              type: "bot",
+              raffleId: raffle.id,
+              minutes: Number(durCfg.minutes || 5),
+              tps: Number(spdCfg.tps || 3),
+              amountUsd: botUsd
+            },
+            details: `PRUEBA Bot ${durCfg.minutes || 5}m @ ${spdCfg.tps || 3} t/s (${raffle.name})`
+          });
+        }
+      }
+
+      return queue;
+    }
+
+    async function dispatchNextMockOrder() {
+      if (!testSimState.running || testSimState.queue.length === 0) {
+        stopMockTestRunner("Cola de pruebas completada.");
+        return;
+      }
+
+      const item = testSimState.queue.shift();
+      const raffle = state.raffles.find(r => r.id === item.raffleId);
+      if (!raffle) {
+        stopMockTestRunner("Rifa no encontrada.");
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const purchaseId = `TEST-${item.kind.toUpperCase()}-${Date.now()}-${item.number}`;
+      const captureUrl = raffle.productImage && /^https?:\/\//i.test(raffle.productImage)
+        ? raffle.productImage
+        : "";
+
+      if (item.kind === "tickets") {
+        raffle.tickets[item.number] = {
+          username: item.user.username,
+          status: "pending",
+          ref: item.refCode,
+          captureUrl,
+          createdAt: nowIso
+        };
+      }
+
+      state.purchases.unshift({
+        id: purchaseId,
+        dateIso: nowIso,
+        type: item.kind,
+        raffleId: raffle.id,
+        username: item.user.username,
+        phone: item.user.phone,
+        referrer: "",
+        amountUsd: item.amountUsd,
+        amountBs: Number((item.amountUsd * state.bcvRate).toFixed(2)),
+        refCode: item.refCode,
+        captureUrl,
+        details: item.details,
+        meta: item.meta || undefined,
+        status: "pending",
+        isTest: true
+      });
+
+      testSimState.sentCount++;
+      saveState();
+      if (currentUser) renderAll();
+
+      const caption =
+        `🧪 *MODO PRUEBA — ${raffle.name}*\n` +
+        `• Orden: \`${purchaseId}\`\n` +
+        `• Usuario: \`${item.user.username}\` (${item.user.phone})\n` +
+        `• Detalle: *${item.details}*\n` +
+        `• Monto: *${formatUsdBs(item.amountUsd)}*\n` +
+        `• Referencia: \`${item.refCode}\``;
+
+      const sent = await sendTelegramPhoto(captureUrl, caption, purchaseId);
+      appendSimLog(
+        `${sent ? "Enviado" : "Guardado local (sin TG)"} ${testSimState.sentCount}/${testSimState.totalCount}: ${item.user.username} -> ${item.details} (Ref: ${item.refCode})`
+      );
+
+      if (activeAdminTab === "simtest" || activeAdminTab === "payments") {
+        renderAdminTab();
+      }
+    }
+
+    function stopMockTestRunner(reason = "Modo prueba detenido.") {
+      testSimState.running = false;
+      if (testSimState.timerId) {
+        clearTimeout(testSimState.timerId);
+        testSimState.timerId = null;
+      }
+      appendSimLog(reason);
+      if (activeAdminTab === "simtest") renderAdminTab();
+    }
+
+    window.startMockTestRunner = function () {
+      const raffleId = document.getElementById("simRaffleSelect")?.value || selectedRaffleId;
+      const raffle = state.raffles.find(r => r.id === raffleId) || state.raffles[0];
+      if (!raffle) return showToast("No hay rifa para probar.");
+
+      const count = Math.max(1, Number(document.getElementById("simCountInput")?.value || 5));
+      const intervalSec = Math.max(2, Number(document.getElementById("simIntervalSec")?.value || 6));
+      const includeBot = Boolean(document.getElementById("simIncludeBot")?.checked);
+      const includeBoost = Boolean(document.getElementById("simIncludeBoost")?.checked);
+
+      stopMockTestRunner("Reiniciando cola de prueba...");
+      testSimState.queue = buildMockTestQueue(raffle, count, includeBot, includeBoost);
+      testSimState.totalCount = testSimState.queue.length;
+      testSimState.sentCount = 0;
+      testSimState.running = true;
+
+      appendSimLog(`Iniciando ${testSimState.totalCount} eventos para ${raffle.name} cada ${intervalSec}s. Aprueba/rechaza en Telegram.`);
+      renderAdminTab();
+
+      const tick = async () => {
+        if (!testSimState.running) return;
+        await dispatchNextMockOrder();
+        if (testSimState.running && testSimState.queue.length > 0) {
+          testSimState.timerId = setTimeout(tick, intervalSec * 1000);
+        } else {
+          stopMockTestRunner("Modo prueba finalizado.");
+        }
+      };
+
+      tick();
+    };
+
+    window.stopMockTestRunner = stopMockTestRunner;
 
     function renderAdminTab() {
       const box = document.getElementById("adminTabContent");
@@ -2971,6 +3204,53 @@
           </div>
         `;
       }
+
+      if (activeAdminTab === "simtest") {
+        const pendingTestCount = state.purchases.filter(p => p.isTest && p.status === "pending").length;
+        box.innerHTML = `
+          <div class="panel" style="background:var(--bg-card-2);">
+            <h4 style="color:var(--cyan); margin-bottom:8px;">Modo Prueba Intermitente (Rifa + Telegram Aprobar/Rechazar)</h4>
+            <p class="muted" style="margin-bottom:12px;">
+              Simula usuarios ficticios comprando números, referencias de Pago Móvil, aceleración y bot de forma intermitente. Cada orden se envía a Telegram con botones <strong>✅ Aprobar</strong> / <strong>❌ Rechazar</strong> para que el polling existente la aplique en la rifa.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label>Rifa a probar</label>
+                <select id="simRaffleSelect">
+                  ${state.raffles
+                    .map(r => `<option value="${escapeAttr(r.id)}" ${r.id === selectedRaffleId ? "selected" : ""}>${escapeHtml(r.name)} (${r.totalNumbers} números)</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <div class="field">
+                <label>Cantidad de números a simular (ej. 5 o 100)</label>
+                <input type="number" id="simCountInput" min="1" max="100" value="5" />
+              </div>
+              <div class="field">
+                <label>Intervalo entre envíos (segundos)</label>
+                <input type="number" id="simIntervalSec" min="2" value="6" />
+              </div>
+            </div>
+            <div class="flex-gap" style="margin-bottom:12px;">
+              <label class="pill" style="cursor:pointer;">
+                <input type="checkbox" id="simIncludeBot" checked style="width:auto; margin:0;" /> Incluir compra de Bot
+              </label>
+              <label class="pill" style="cursor:pointer;">
+                <input type="checkbox" id="simIncludeBoost" checked style="width:auto; margin:0;" /> Incluir Aceleración
+              </label>
+              <span class="pill">Estado: <strong>${testSimState.running ? "ACTIVO" : "DETENIDO"}</strong></span>
+              <span class="pill">Enviados: <strong>${testSimState.sentCount}/${testSimState.totalCount || 0}</strong></span>
+              <span class="pill">Pruebas pendientes: <strong>${pendingTestCount}</strong></span>
+            </div>
+            <div class="flex-gap">
+              <button type="button" class="gold" onclick="startMockTestRunner()" ${testSimState.running ? "disabled" : ""}>Iniciar Modo Prueba</button>
+              <button type="button" class="danger" onclick="stopMockTestRunner('Detenido manualmente.')">Detener Prueba</button>
+              <button type="button" onclick="pollTelegramCallbacks()">Revisar Telegram Ahora</button>
+            </div>
+            <div class="test-log-box" id="simLogBox">${escapeHtml(testSimState.logs.join("\n") || "Sin eventos de prueba aún.")}</div>
+          </div>
+        `;
+      }
     }
 
     window.adminStartEditRaffle = function (raffleId) {
@@ -3023,7 +3303,7 @@
       if (!state.pagoMovilAccounts.some(pm => pm.active) && state.pagoMovilAccounts[0]) {
         state.pagoMovilAccounts[0].active = true;
       }
-      const primary = state.pagoMovilAccounts.find(x => x.active) || state.pagoMovilAccounts[0];
+      const primary = state.pagoMovilAccounts.find(x => pm => pm.active) || state.pagoMovilAccounts[0];
       state.pagoMovil = {
         banco: primary.banco,
         cedula: primary.cedula,
@@ -3051,7 +3331,7 @@
           raffle.status = "lobby";
         }
 
-        if (currentUser && currentUser.username === p.username) {
+        if (!p.isTest && currentUser && currentUser.username === p.username) {
           selectedRaffleId = raffle.id;
           currentView = "battle";
         }
@@ -3072,7 +3352,10 @@
       saveState();
       if (currentUser) renderAll();
       if (document.getElementById("adminModal").classList.contains("open")) renderAdminTab();
-      showToast(fromTelegram ? `Pago aprobado desde Telegram (${p.username}). Abriendo batalla...` : "Pago aprobado y números confirmados.");
+      if (p.isTest) {
+        appendSimLog(`APROBADO ${p.id} (${p.username})`);
+      }
+      showToast(fromTelegram ? `Pago aprobado desde Telegram (${p.username}).` : "Pago aprobado y números confirmados.");
     };
 
     window.rejectPurchase = function (purchaseId, fromTelegram = false) {
@@ -3090,6 +3373,9 @@
       saveState();
       if (currentUser) renderAll();
       if (document.getElementById("adminModal").classList.contains("open")) renderAdminTab();
+      if (p.isTest) {
+        appendSimLog(`RECHAZADO ${p.id} (${p.username})`);
+      }
       showToast(fromTelegram ? `Pago rechazado desde Telegram (${p.username}).` : "Pago rechazado.");
     };
 
